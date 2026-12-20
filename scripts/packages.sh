@@ -89,6 +89,7 @@ gg_boot_packages() {
 gg_live_packages() {
   cat <<'EOF'
 arch-install-scripts
+syslinux
 gptfdisk
 parted
 util-linux

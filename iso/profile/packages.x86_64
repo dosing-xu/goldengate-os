@@ -58,6 +58,7 @@ zip
 htop
 bash-completion
 arch-install-scripts
+syslinux
 gptfdisk
 parted
 util-linux
