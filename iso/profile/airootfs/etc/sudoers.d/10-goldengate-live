@@ -1,0 +1,2 @@
+# GoldenGate OS Live 环境：wheel 组免密 sudo（Live 系统不保存任何数据，安装到硬盘后的系统使用密码 sudo）
+%wheel ALL=(ALL:ALL) NOPASSWD: ALL

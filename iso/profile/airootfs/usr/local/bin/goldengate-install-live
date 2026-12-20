@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# GoldenGate OS Live 环境：安装器入口（桌面图标调用）
+exec /opt/goldengate/src/install.sh "$@"

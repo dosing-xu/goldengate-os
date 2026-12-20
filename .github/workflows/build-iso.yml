@@ -1,0 +1,90 @@
+name: Build GoldenGate OS ISO
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'assets/**'
+      - 'configs/**'
+      - 'scripts/**'
+      - 'iso/**'
+      - 'install.sh'
+      - '.github/workflows/build-iso.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-iso-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    container:
+      image: archlinux:latest
+      options: --privileged
+    steps:
+      - name: Install build dependencies (Arch Linux container)
+        run: |
+          pacman -Syu --noconfirm --needed archiso rsync git curl github-cli squashfs-tools libarchive
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Static checks
+        run: |
+          bash tests/verify.sh
+
+      - name: Build ISO
+        run: bash iso/build.sh
+
+      - name: Checksums
+        run: |
+          cd out
+          sha256sum ./*.iso > SHA256SUMS
+          ls -lh
+
+      - name: Upload ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: goldengate-os-iso
+          path: |
+            out/*.iso
+            out/SHA256SUMS
+          retention-days: 14
+          compression-level: 0
+
+      - name: Publish / update GitHub Release (iso-latest)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          cd out
+          ISO=$(ls ./*.iso | head -n1)
+          NAME=$(basename "$ISO")
+          # GitHub Release 单文件上限 2GB：拆分为 1900MB 分卷
+          rm -f "$ISO".part-*
+          split -b 1900M -d -a 2 "$ISO" "$ISO.part-"
+          ls -lh
+          gh release delete iso-latest --yes --cleanup-tag 2>/dev/null || true
+          NOTES=$(cat <<NOTES_EOF
+          **GoldenGate OS 27** — Arch Linux × macOS 27 "Golden Gate" 风格桌面（Live + 安装器）
+
+          下载全部 \`${NAME}.part-*\` 分卷与 \`SHA256SUMS\` 到同一目录后：
+
+          \`\`\`bash
+          cat ${NAME}.part-* > ${NAME}
+          sha256sum -c SHA256SUMS
+          sudo dd if=${NAME} of=/dev/sdX bs=4M status=progress oflag=sync   # 或使用 Rufus / balenaEtcher 写入 U 盘
+          \`\`\`
+
+          启动后自动进入 macOS 风格桌面（Live 用户 goldengate / 密码 goldengate，sudo 免密）；双击桌面“安装 GoldenGate OS”即可安装到硬盘。
+          NOTES_EOF
+          )
+          gh release create iso-latest "$ISO".part-* SHA256SUMS \
+            --title "GoldenGate OS 27 ISO（最新构建）" \
+            --notes "$NOTES" \
+            --target "$GITHUB_SHA"

@@ -1,0 +1,13 @@
+# 构建产物
+out/
+*.iso
+*.iso.part-*
+
+# archiso 构建时注入的目录（由 iso/build.sh 生成）
+iso/profile/airootfs/opt/goldengate/
+iso/upstream/
+
+# 临时文件
+*.log
+__pycache__/
+.DS_Store

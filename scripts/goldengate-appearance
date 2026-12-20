@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# GoldenGate OS — 一键切换 浅色 / 深色 液态玻璃外观
+#
+# 用法:
+#   goldengate-appearance light    切换到浅色外观
+#   goldengate-appearance dark     切换到深色外观
+#   goldengate-appearance toggle   在浅色/深色之间切换
+set -euo pipefail
+
+SHARE="${GOLDENGATE_SHARE:-/usr/local/share/goldengate}"
+STATE="${XDG_CONFIG_HOME:-$HOME/.config}/goldengate/appearance"
+mode="${1:-toggle}"
+
+case "$mode" in
+  light | dark) ;;
+  toggle)
+    cur="$(cat "$STATE" 2>/dev/null || echo light)"
+    if [[ "$cur" == "dark" ]]; then mode="light"; else mode="dark"; fi
+    ;;
+  -h | --help)
+    sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'
+    exit 0
+    ;;
+  *)
+    echo "用法: goldengate-appearance [light|dark|toggle]" >&2
+    exit 2
+    ;;
+esac
+
+if [[ ! -f "$SHARE/scripts/apply-theme.sh" ]]; then
+  echo "找不到 $SHARE/scripts/apply-theme.sh，请先运行安装器或 sudo ./install.sh --theme-only" >&2
+  exit 1
+fi
+
+upstream="${GOLDENGATE_UPSTREAM:-/opt/goldengate/upstream}"
+args=(--appearance "$mode" --src "$SHARE" --share "$SHARE" --skip-sddm)
+[[ -d "$upstream/WhiteSur-kde" ]] && args+=(--upstream "$upstream")
+
+exec bash "$SHARE/scripts/apply-theme.sh" "${args[@]}"

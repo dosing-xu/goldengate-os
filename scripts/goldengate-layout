@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC1111
+# GoldenGate OS — 将 macOS 27 风格布局应用到正在运行的 Plasma 桌面
+#
+# 用法:
+#   goldengate-layout --apply       立即应用（会移除现有面板并重建顶栏 + Dock）
+#   goldengate-layout --first-login 首次登录自启动调用：等待 plasmashell 就绪后应用，成功后移除自启动项
+#   goldengate-layout --status      查看是否已应用及日志位置
+#
+# 依赖: qdbus6 (qt6-tools)、plasmashell (KDE Plasma 6)
+set -u
+
+SHARE="${GOLDENGATE_SHARE:-/usr/local/share/goldengate}"
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/goldengate"
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}"
+AUTOSTART_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/goldengate-layout.desktop"
+LOG_FILE="$CACHE_DIR/goldengate-layout.log"
+mkdir -p "$CONFIG_DIR" "$CACHE_DIR"
+
+log() { printf '%s %s\n' "$(date '+%F %T')" "$*" >>"$LOG_FILE" 2>/dev/null || true; }
+
+# 调用 PlasmaShell.evaluateScript，打印其 print() 输出
+plasma_eval() {
+  qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$1" 2>>"$LOG_FILE"
+}
+
+plasma_ready() {
+  local out
+  out="$(plasma_eval 'print("GG_READY")' 2>/dev/null)"
+  case "$out" in
+    *GG_READY*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+wait_for_plasma() {
+  local tries="${1:-60}" i
+  for ((i = 1; i <= tries; i++)); do
+    if command -v qdbus6 >/dev/null 2>&1 && plasma_ready; then
+      return 0
+    fi
+    sleep 0.5
+  done
+  return 1
+}
+
+apply_layout() {
+  local appearance wallpaper wp_path script out rc
+  appearance="$(cat "$CONFIG_DIR/appearance" 2>/dev/null || echo light)"
+  wallpaper="$(cat "$CONFIG_DIR/wallpaper" 2>/dev/null || true)"
+
+  # 选定存在的壁纸文件（找不到时回退到第一张）
+  if [[ -z "$wallpaper" || ! -f "$SHARE/wallpapers/$wallpaper" ]]; then
+    if [[ "$appearance" == "dark" ]]; then
+      wallpaper="wallpaper-03-liquid-glass-night.png"
+    else
+      wallpaper="wallpaper-01-golden-gate-dawn.png"
+    fi
+  fi
+  if [[ ! -f "$SHARE/wallpapers/$wallpaper" ]]; then
+    wallpaper="$(ls "$SHARE/wallpapers" 2>/dev/null | head -n 1 || true)"
+  fi
+  wp_path="$SHARE/wallpapers/$wallpaper"
+
+  if [[ ! -f "$SHARE/layout.js" ]]; then
+    log "ERROR: 缺少 $SHARE/layout.js"
+    echo "缺少布局脚本：$SHARE/layout.js" >&2
+    return 1
+  fi
+
+  # 把变量声明拼接在 layout.js 之前一起注入（evaluateScript 没有参数通道）
+  script="var GG_WALLPAPER = \"${wp_path}\";
+var GG_MENU_ICON = \"goldengate-apple\";
+var GG_TOPBAR_HEIGHT = 36;
+var GG_DOCK_HEIGHT = 72;
+var GG_DOCK_AUTOHIDE = false;
+$(cat "$SHARE/layout.js")"
+
+  out="$(plasma_eval "$script")"
+  rc=$?
+  log "apply rc=$rc out=$(printf '%s' "$out" | tr '\n' ' ')"
+
+  if [[ $rc -eq 0 ]] && printf '%s' "$out" | grep -q '\[goldengate\] layout done'; then
+    return 0
+  fi
+  log "apply failed"
+  return 1
+}
+
+case "${1:---apply}" in
+  --wait | --first-login)
+    if wait_for_plasma 120; then
+      # 给 plasmashell 留一点时间完成默认面板的初始化，避免竞态
+      sleep 2
+      if apply_layout; then
+        # 首次登录成功后不再需要自启动
+        rm -f "$AUTOSTART_FILE"
+        log "first-login layout applied"
+      else
+        sleep 3
+        apply_layout && rm -f "$AUTOSTART_FILE" || log "first-login layout FAILED (可在应用菜单里点“重新应用 macOS 27 布局”)"
+      fi
+    else
+      log "first-login: plasmashell 未在超时时间内就绪"
+    fi
+    ;;
+  --apply)
+    if ! wait_for_plasma 20; then
+      echo "Plasma 桌面没有运行（或缺少 qdbus6），无法应用布局。请在 KDE 桌面会话中执行。" >&2
+      exit 1
+    fi
+    if apply_layout; then
+      echo "已应用 GoldenGate macOS 27 风格布局（顶栏 + 悬浮 Dock）。"
+    else
+      echo "应用布局失败，详见日志：$LOG_FILE" >&2
+      exit 1
+    fi
+    ;;
+  --status)
+    echo "外观: $(cat "$CONFIG_DIR/appearance" 2>/dev/null || echo '未设置')"
+    echo "壁纸: $(cat "$CONFIG_DIR/wallpaper" 2>/dev/null || echo '未设置')"
+    echo "Plasma 就绪: $(wait_for_plasma 2 && echo 是 || echo 否)"
+    echo "日志: $LOG_FILE"
+    ;;
+  -h | --help)
+    sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+    ;;
+  *)
+    echo "未知参数: $1（可用: --apply | --first-login | --status）" >&2
+    exit 2
+    ;;
+esac

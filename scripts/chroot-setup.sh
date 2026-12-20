@@ -1,0 +1,167 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2034,SC1111
+# ============================================================================
+# GoldenGate OS — 在 arch-chroot 目标系统内执行的配置脚本（由 install.sh 调用）
+# ============================================================================
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib.sh
+source "$SCRIPT_DIR/lib.sh"
+
+USER_NAME="goldengate"
+USER_PASSWORD="goldengate"
+HOST_NAME="goldengate"
+TIMEZONE="Asia/Shanghai"
+APPEARANCE="light"
+FIRMWARE="uefi"
+DISK=""
+ROOT_PART=""
+ROOT_PARTUUID=""
+ESP_PART=""
+ESP_PARTUUID=""
+SRC="/opt/goldengate/src"
+UPSTREAM="/opt/goldengate/upstream"
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --user) USER_NAME="${2:?}"; shift 2 ;;
+    --password) USER_PASSWORD="${2:?}"; shift 2 ;;
+    --hostname) HOST_NAME="${2:?}"; shift 2 ;;
+    --timezone) TIMEZONE="${2:?}"; shift 2 ;;
+    --appearance) APPEARANCE="${2:?}"; shift 2 ;;
+    --firmware) FIRMWARE="${2:?}"; shift 2 ;;
+    --disk) DISK="${2:?}"; shift 2 ;;
+    --root-part) ROOT_PART="${2:?}"; shift 2 ;;
+    --root-partuuid) ROOT_PARTUUID="${2:?}"; shift 2 ;;
+    --esp-part) ESP_PART="${2:-}"; shift 2 ;;
+    --esp-partuuid) ESP_PARTUUID="${2:-}"; shift 2 ;;
+    --src) SRC="${2:?}"; shift 2 ;;
+    --upstream) UPSTREAM="${2:?}"; shift 2 ;;
+    *) gg_die "chroot-setup: 未知参数 $1" ;;
+  esac
+done
+
+[[ "$(id -u)" -eq 0 ]] || gg_die "chroot-setup 必须以 root 运行"
+
+# ---- 1. 时区 / 区域 / 主机名 ----
+gg_step "[chroot 1/8] 时区、语言、主机名"
+ln -sf "/usr/share/zoneinfo/$TIMEZONE" /etc/localtime
+hwclock --systohc 2>/dev/null || true
+
+sed -i 's/^#en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
+sed -i 's/^#zh_CN.UTF-8 UTF-8/zh_CN.UTF-8 UTF-8/' /etc/locale.gen
+locale-gen >/dev/null
+echo "LANG=zh_CN.UTF-8" >/etc/locale.conf
+echo "KEYMAP=us" >/etc/vconsole.conf
+
+echo "$HOST_NAME" >/etc/hostname
+cat >/etc/hosts <<EOF
+127.0.0.1  localhost
+::1        localhost
+127.0.1.1  ${HOST_NAME}.localdomain ${HOST_NAME}
+EOF
+gg_ok "时区 $TIMEZONE / 语言 zh_CN.UTF-8 / 主机名 $HOST_NAME"
+
+# ---- 2. 用户与 sudo ----
+gg_step "[chroot 2/8] 创建用户 $USER_NAME 并配置 sudo"
+if ! id "$USER_NAME" >/dev/null 2>&1; then
+  useradd -m -c "GoldenGate User" -s /bin/bash "$USER_NAME"
+fi
+for g in wheel video audio storage input power rfkill network optical scanner lp render kvm; do
+  if getent group "$g" >/dev/null 2>&1; then
+    usermod -aG "$g" "$USER_NAME" || true
+  fi
+done
+echo "${USER_NAME}:${USER_PASSWORD}" | chpasswd
+sed -i 's/^# *%wheel ALL=(ALL:ALL) ALL/%wheel ALL=(ALL:ALL) ALL/' /etc/sudoers
+visudo -cf /etc/sudoers >/dev/null
+gg_ok "用户 $USER_NAME 已创建（wheel 组，可用 sudo）"
+
+# ---- 3. 服务 ----
+gg_step "[chroot 3/8] 启用系统服务"
+systemctl enable NetworkManager.service >/dev/null 2>&1 || true
+systemctl enable bluetooth.service >/dev/null 2>&1 || true
+# plasma-meta 会带入 plasma-login-manager，这里明确改用 SDDM（WhiteSur 登录主题基于 SDDM）
+systemctl disable plasma-login-manager.service >/dev/null 2>&1 || true
+systemctl enable sddm.service >/dev/null 2>&1 || gg_die "启用 sddm.service 失败"
+systemctl set-default graphical.target >/dev/null 2>&1 || true
+gg_ok "NetworkManager / bluetooth / sddm 已启用"
+
+# ---- 4. 输入法环境变量（系统级，Wayland 会话生效）----
+gg_step "[chroot 4/8] 配置 fcitx5 中文输入法环境"
+mkdir -p /etc/environment.d
+cat >/etc/environment.d/10-goldengate-fcitx5.conf <<'EOF'
+GTK_IM_MODULE=fcitx
+QT_IM_MODULE=fcitx
+XMODIFIERS=@im=fcitx
+SDL_IM_MODULE=fcitx
+GLFW_IM_MODULE=ibus
+EOF
+gg_ok "fcitx5 环境变量已写入 /etc/environment.d"
+
+# ---- 5. 引导程序 ----
+gg_step "[chroot 5/8] 安装引导程序（$FIRMWARE）"
+if [[ "$FIRMWARE" == "uefi" ]]; then
+  mkdir -p /boot/loader/entries
+  BOOTCTL_OK=0
+  if bootctl --path=/boot install >/dev/null 2>&1; then BOOTCTL_OK=1; fi
+  if [[ "$BOOTCTL_OK" -eq 1 && -f /boot/EFI/systemd/systemd-bootx64.efi ]]; then
+    cat >/boot/loader/loader.conf <<EOF
+default arch.conf
+timeout 3
+console-mode max
+editor no
+EOF
+    cat >/boot/loader/entries/arch.conf <<EOF
+title   GoldenGate OS (Arch Linux, macOS 27 Golden Gate 风格)
+linux   /vmlinuz-linux
+initrd  /initramfs-linux.img
+options root=PARTUUID=${ROOT_PARTUUID} rw rootfstype=ext4 quiet loglevel=3
+EOF
+    gg_ok "systemd-boot 已安装，启动项 arch.conf 已写入"
+  else
+    gg_warn "bootctl 安装 systemd-boot 失败，回退到 GRUB (UEFI)"
+    if grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id=GoldenGate --removable >/dev/null 2>&1; then
+      grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1
+      gg_ok "GRUB (UEFI) 已安装"
+    else
+      gg_warn "GRUB (UEFI) 也未能写入固件启动项；系统仍可通过固件启动菜单里的可移动路径 /EFI/BOOT/BOOTX64.EFI 启动"
+    fi
+  fi
+else
+  grub-install --target=i386-pc --reinstall "$DISK" >/dev/null 2>&1 || gg_die "GRUB (BIOS) 安装失败：$DISK"
+  grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 || true
+  gg_ok "GRUB (BIOS) 已安装到 $DISK"
+fi
+
+# 重建 initramfs（microcode 钩子会把微码打进 initrd）
+mkinitcpio -P >/dev/null 2>&1 || gg_warn "mkinitcpio -P 返回非零（内核更新时 post-install 通常已生成 initramfs）"
+[[ -f /boot/initramfs-linux.img ]] || gg_die "缺少 /boot/initramfs-linux.img"
+gg_ok "initramfs 就绪"
+
+# ---- 6. 应用 GoldenGate 主题 ----
+gg_step "[chroot 6/8] 应用 GoldenGate 主题（外观: $APPEARANCE）"
+if [[ ! -f "$UPSTREAM/WhiteSur-kde/install.sh" || ! -f "$UPSTREAM/MacTahoe-icon-theme/install.sh" ]]; then
+  bash "$SRC/scripts/fetch-upstream.sh" "$UPSTREAM"
+fi
+bash "$SRC/scripts/apply-theme.sh" \
+  --user "$USER_NAME" --appearance "$APPEARANCE" \
+  --src "$SRC" --upstream "$UPSTREAM" --no-layout
+gg_ok "主题已应用"
+
+# ---- 7. 常规目录 / 权限收尾 ----
+gg_step "[chroot 7/8] 目录与权限收尾"
+install -d -o "$USER_NAME" -g "$USER_NAME" -m 755 "/home/${USER_NAME}/Desktop"
+install -d -o "$USER_NAME" -g "$USER_NAME" -m 755 "/home/${USER_NAME}/Downloads"
+install -d -o "$USER_NAME" -g "$USER_NAME" -m 755 "/home/${USER_NAME}/Documents"
+chown -R "${USER_NAME}:${USER_NAME}" "/home/${USER_NAME}"
+# 让 SDDM 能读到用户头像
+if [[ -f "/usr/share/sddm/faces/${USER_NAME}.face.icon" ]]; then
+  chmod 644 "/usr/share/sddm/faces/${USER_NAME}.face.icon"
+fi
+# 关闭“首次启动欢迎向导”在 live 环境标记（仅提示）
+gg_ok "收尾完成"
+
+gg_step "[chroot 8/8] chroot 配置全部完成"
+echo "GoldenGate OS 目标系统配置完成（用户: $USER_NAME，外观: $APPEARANCE）"

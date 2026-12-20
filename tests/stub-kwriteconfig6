@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# 离线测试桩：模拟 kwriteconfig6，仅把调用记录到 $GG_FAKE_KWRITE 指定的文件
+if [[ -n "${GG_FAKE_KWRITE:-}" ]]; then
+  printf 'kwriteconfig6' >>"$GG_FAKE_KWRITE"
+  printf ' %q' "$@" >>"$GG_FAKE_KWRITE"
+  printf '\n' >>"$GG_FAKE_KWRITE"
+fi
+exit 0
