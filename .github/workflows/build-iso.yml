@@ -39,35 +39,46 @@ jobs:
           bash tests/verify.sh
 
       - name: Build ISO
-        run: bash iso/build.sh
+        run: |
+          set -euo pipefail
+          # 输出目录放到 tmpfs（内存盘）：成品 ISO 约 2.4GB，runner 磁盘剩余空间紧张，放内存盘最稳妥
+          mkdir -p /mnt/gg-out
+          mount -t tmpfs -o size=7G tmpfs /mnt/gg-out
+          OUTDIR=/mnt/gg-out bash iso/build.sh
+          # 清理构建工作目录与外层 pacman 缓存，释放磁盘
+          rm -rf /tmp/goldengate-iso-work /var/cache/pacman/pkg/*
+          ls -lh /mnt/gg-out
 
       - name: Checksums
         run: |
-          cd out
+          set -euo pipefail
+          cd /mnt/gg-out
           sha256sum ./*.iso > SHA256SUMS
-          ls -lh
+          cat SHA256SUMS
 
       - name: Upload ISO artifact
         uses: actions/upload-artifact@v4
         with:
           name: goldengate-os-iso
           path: |
-            out/*.iso
-            out/SHA256SUMS
+            /mnt/gg-out/*.iso
+            /mnt/gg-out/SHA256SUMS
           retention-days: 14
           compression-level: 0
 
       - name: Publish / update GitHub Release (iso-latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          cd out
+          cd /mnt/gg-out
           ISO=$(ls ./*.iso | head -n1)
           NAME=$(basename "$ISO")
-          # GitHub Release 单文件上限 2GB：拆分为 1900MB 分卷
+          # GitHub Release 单文件上限 2GB：拆分为 1900MB 分卷后上传
           rm -f "$ISO".part-*
           split -b 1900M -d -a 2 "$ISO" "$ISO.part-"
+          rm -f "$ISO"
           ls -lh
           gh release delete iso-latest --yes --cleanup-tag 2>/dev/null || true
           NOTES=$(cat <<NOTES_EOF

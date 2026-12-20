@@ -226,14 +226,27 @@ install_sddm_root() {
     return 0
   fi
   gg_step "安装 SDDM 登录界面主题（WhiteSur Liquid Glass）"
-  # 上游脚本会按 plasmashell 版本选择 6.2/6.0 主题并安装到 /usr/share/sddm/themes/WhiteSur-{light,dark}
-  (cd "$sddm_src" && bash ./install.sh </dev/null >/dev/null 2>&1) || gg_warn "上游 SDDM 安装脚本返回非零（继续配置）"
+  mkdir -p /usr/share/sddm/themes
+  # 上游脚本会按 plasmashell 版本选择 6.2/6.0 主题并安装到 /usr/share/sddm/themes/WhiteSur-{light,dark}。
+  # 在 chroot（无显示环境）里 plasmashell -v 可能探测不到版本，因此先尝试上游脚本，缺失时手动按 6.2 主题安装。
+  (cd "$sddm_src" && QT_QPA_PLATFORM=offscreen bash ./install.sh </dev/null >/dev/null 2>&1) || true
 
   local dark_bg="/usr/share/wallpapers/GoldenGate/wallpaper-03-liquid-glass-night.png"
   local light_bg="/usr/share/wallpapers/GoldenGate/wallpaper-01-golden-gate-dawn.png"
-  mkdir -p /usr/share/sddm/themes
+  local pair name bg sver
   for pair in "WhiteSur-dark:$dark_bg" "WhiteSur-light:$light_bg"; do
-    local name="${pair%%:*}" bg="${pair#*:}"
+    name="${pair%%:*}"; bg="${pair#*:}"
+    if [[ ! -d "/usr/share/sddm/themes/$name" ]]; then
+      for sver in WhiteSur-6.2 WhiteSur-6.0 WhiteSur-5.0; do
+        [[ -d "$sddm_src/$sver" ]] || continue
+        rm -rf "/usr/share/sddm/themes/$name"
+        cp -r "$sddm_src/$sver" "/usr/share/sddm/themes/$name"
+        cp -f "$sddm_src/images/background${name#WhiteSur}.jpeg" "/usr/share/sddm/themes/$name/background.jpeg" 2>/dev/null || true
+        cp -f "$sddm_src/images/preview${name#WhiteSur}.jpeg" "/usr/share/sddm/themes/$name/preview.jpeg" 2>/dev/null || true
+        sed -i "s/WhiteSur/${name}/g" "/usr/share/sddm/themes/$name/metadata.desktop" "/usr/share/sddm/themes/$name/Main.qml" 2>/dev/null || true
+        break
+      done
+    fi
     if [[ -d "/usr/share/sddm/themes/$name" ]]; then
       printf '[General]\nbackground=%s\n' "$bg" >"/usr/share/sddm/themes/$name/theme.conf.user"
     else
