@@ -266,6 +266,37 @@ EOF
 }
 
 # ============================================================================
+# 性能调优（root）：zram 内存压缩交换 + 内核参数
+#   低内存机器（4GB）/ Live 模式的 RAM overlay 下显著减少卡顿；
+#   已安装到硬盘的机器同样受益（zram 优先于磁盘 swap）。
+# ============================================================================
+install_tuning_root() {
+  gg_step "写入性能调优：zram 内存压缩交换 + sysctl"
+  mkdir -p /etc/systemd /etc/sysctl.d
+
+  cat >/etc/systemd/zram-generator.conf <<'EOF'
+# GoldenGate OS — zram 内存压缩交换（zstd），由 zram-generator 在启动时自动创建
+[zram0]
+zram-size = min(ram / 2, 8192)
+compression-algorithm = zstd
+swap-priority = 100
+fs-type = swap
+EOF
+
+  cat >/etc/sysctl.d/99-goldengate-zram.conf <<'EOF'
+# GoldenGate OS — 配合 zram 的内核参数（zram 远比磁盘 swap 快，鼓励换出到 zram）
+vm.swappiness = 100
+vm.page-cluster = 0
+vm.watermark_boost_factor = 0
+vm.watermark_scale_factor = 125
+EOF
+
+  # 立即对当前运行的内核生效（chroot / Live 构建环境里可能不适用，忽略报错）
+  sysctl -q --system >/dev/null 2>&1 || true
+  gg_ok "zram-generator 与 sysctl 调优已写入"
+}
+
+# ============================================================================
 # 第二阶段：目标用户 —— 主题文件 + KDE 配置 + 自启动布局
 # ============================================================================
 install_themes_user() {
@@ -368,6 +399,31 @@ write_user_configs() {
   "${kw[@]}" --file kwinrc --group Effect-blur --key BlurStrength 16
   "${kw[@]}" --file kwinrc --group Effect-blur --key NoiseStrength 4
   "${kw[@]}" --file kwinrc --group Effect-blur --key Saturation 150
+  # 流畅度：合成器低延迟策略（鼠标/滚动/窗口拖动更跟手）
+  "${kw[@]}" --file kwinrc --group Compositing --key LatencyPolicy Low
+
+  # ---- 后台减负：关闭 Baloo 文件全文索引（Live 与低配机器上明显减少 CPU/磁盘占用）----
+  "${kw[@]}" --file baloofilerc --group Basic --key Indexing-Enabled false
+
+  # ---- fcitx5 交给 KWin 作为 Wayland 输入法启动（原生 Wayland 应用可输入中文，且不再弹“Wayland 诊断”提示）----
+  local vk_desktop="" cand
+  for cand in /usr/share/applications/org.fcitx.Fcitx5.desktop \
+              /usr/share/applications/fcitx5-wayland-launcher.desktop \
+              /usr/share/applications/fcitx5.desktop; do
+    if [[ -f "$cand" ]] && grep -q 'X-KDE-Wayland-VirtualKeyboard=true' "$cand"; then vk_desktop="$cand"; break; fi
+  done
+  if [[ -z "$vk_desktop" ]]; then
+    while IFS= read -r cand; do [[ -n "$cand" ]] && vk_desktop="$cand" && break; done < <(
+      grep -rl 'X-KDE-Wayland-VirtualKeyboard=true' /usr/share/applications /etc/xdg/autostart 2>/dev/null | xargs -r grep -il fcitx 2>/dev/null || true
+    )
+  fi
+  if [[ -n "$vk_desktop" ]]; then
+    "${kw[@]}" --file kwinrc --group Wayland --key 'InputMethod[$e]' "$vk_desktop"
+    "${kw[@]}" --file kwinrc --group Wayland --key VirtualKeyboardEnabled true
+    gg_info "fcitx5 已设为 KWin Wayland 输入法（$vk_desktop）"
+  else
+    gg_warn "未找到 fcitx5 的 Wayland 虚拟键盘启动项，跳过 KWin 输入法配置"
+  fi
 
   # ---- Kvantum（Qt 应用样式：液态玻璃）----
   cat >"$cfg/Kvantum/kvantum.kvconfig" <<EOF
@@ -473,6 +529,7 @@ if [[ "$(id -u)" -eq 0 && "$PHASE" != "user" ]]; then
   fi
 
   install_sddm_root
+  install_tuning_root
 
   # ---------- 切换到目标用户执行用户阶段 ----------
   gg_step "以用户 $TARGET_USER 身份应用桌面主题"

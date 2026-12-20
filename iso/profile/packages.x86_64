@@ -24,7 +24,17 @@ ark
 gwenview
 okular
 kcalc
+haruna
+spectacle
+xdg-desktop-portal-kde
+plasma-systemmonitor
+kde-gtk-config
+libnotify
+fastfetch
+zram-generator
+packagekit
 firefox
+firefox-i18n-zh-cn
 fcitx5
 fcitx5-configtool
 fcitx5-gtk

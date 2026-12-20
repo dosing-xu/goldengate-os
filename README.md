@@ -7,6 +7,8 @@
 - 🎨 **完整主题栈**：WhiteSur Liquid（Plasma 主题 / 颜色 / Aurorae 窗口装饰 / Kvantum 液态玻璃 / SDDM 登录界面）+ MacTahoe 图标与指针 + Inter 字体 + KWin 模糊
 - 🍎 **macOS 布局**：顶部菜单栏（Apple 菜单 + 全局菜单 + 托盘 + 时钟）+ 底部悬浮 Dock（图标任务栏 + 回收站），首次登录自动生成
 - 🌗 **深浅外观一键切换**：`goldengate-appearance dark|light|toggle`
+- ⚡ **流畅优先**：`zram-generator`（zstd 内存压缩交换，4GB 内存 / Live 模式也不卡）+ KWin 合成器低延迟策略 + 关闭 Baloo 后台文件索引 + GTK 应用跟随主题（`kde-gtk-config`）
+- 🧰 **日常好用**：Spectacle 截图、系统监视器、Haruna 视频播放器、fastfetch、Firefox 中文语言包；fcitx5 交给 KWin 作为 Wayland 输入法（原生 Wayland 应用可输中文，不再弹“Wayland 诊断”）；首次进入桌面会弹出快捷键提示
 - 🔍 **Spotlight**：`Super(Command) + Space` 呼出 KRunner；`Super + W` 打开调度中心（概览）
 - 🇨🇳 **中文环境**：zh_CN.UTF-8、Noto CJK 字体、fcitx5 拼音（`Ctrl + Space` 切换）
 - 🧩 **全部来自 Arch 官方仓库**，无需 AUR，无需自行编译
@@ -55,7 +57,7 @@ sha256sum -c SHA256SUMS
 | 启动方式 | UEFI：GPT + 1G ESP + systemd-boot；BIOS：GPT + 8M BIOS boot + GRUB |
 | 根分区 | ext4（卷标 `GOLDENGATE`），另建 4G `/swapfile`（`--swap-size 0` 可关闭） |
 | 时区 / 语言 | Asia/Shanghai / zh_CN.UTF-8 |
-| 预装应用 | Firefox、Dolphin、Konsole、Kate、Ark、Gwenview、Okular、KCalc、系统设置、Discover 等 |
+| 预装应用 | Firefox（含中文语言包）、Dolphin、Konsole、Kate、Ark、Gwenview、Okular、KCalc、Haruna 视频、Spectacle 截图、系统监视器、fastfetch、系统设置、Discover 等 |
 
 安装完成后 `reboot` 并拔出安装介质即可。
 
@@ -77,7 +79,8 @@ goldengate-layout --status      # 查看当前外观 / 壁纸 / 布局状态与�
   - `wallpaper-04-golden-gate-night.png`（夜色金门）
 - 更换壁纸：右键桌面 → 配置桌面 → 选择 `/usr/share/wallpapers/GoldenGate/` 下任一图片（深浅外观切换时会恢复对应默认壁纸）。
 - 液态玻璃强度：系统设置 → 桌面与壁纸/窗口装饰/工作区行为 → 桌面特效 → 模糊（KWin Blur 已预设 强度 16 / 噪声 4 / 饱和 150）。
-- 快捷键：`Super+Space` Spotlight（KRunner）、`Super+W` 调度中心、`Ctrl+Space` fcitx5 中文输入（其余为 KDE Plasma 默认快捷键）。
+- 快捷键：`Super+Space` 聚焦搜索（KRunner）、`Super+W` 调度中心、`Super` 打开 Apple 启动器、`Ctrl+Space` fcitx5 中英文切换、`PrintScreen` 截图（其余为 KDE Plasma 默认快捷键）。
+- 流畅度调优（已默认启用）：`/etc/systemd/zram-generator.conf` 创建 zstd 压缩的 zram 交换分区（最多 8GB，优先于磁盘 swap）；`/etc/sysctl.d/99-goldengate-zram.conf` 配套内核参数；KWin `LatencyPolicy=Low`；Baloo 文件索引关闭。如需恢复索引：系统设置 → 搜索 → 关闭/开启文件索引。
 
 ## 五、仓库结构
 

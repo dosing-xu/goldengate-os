@@ -65,6 +65,17 @@ done
 [[ -f iso/profile/airootfs/etc/sddm.conf.d/10-goldengate-live.conf ]] && ok "SDDM 自动登录配置存在" || fail "缺少 SDDM 自动登录配置"
 [[ ! -e iso/profile/airootfs/etc/systemd/system/getty@tty1.service.d/autologin.conf ]] && ok "已移除 tty1 root 自动登录（避免与 SDDM 争抢）" || fail "tty1 自动登录仍存在"
 
+echo "== 5b. 性能与易用性配置"
+for pat in 'zram-generator.conf' 'vm.swappiness' 'LatencyPolicy Low' 'Indexing-Enabled false' 'VirtualKeyboardEnabled true' 'notify-send'; do
+  grep -q "$pat" scripts/apply-theme.sh scripts/goldengate-layout && ok "已包含: $pat" || fail "缺少: $pat"
+done
+for pkg in zram-generator spectacle xdg-desktop-portal-kde plasma-systemmonitor haruna fastfetch firefox-i18n-zh-cn kde-gtk-config libnotify; do
+  pkgs="$( source scripts/packages.sh; gg_package_list live; gg_package_list target )"
+  grep -qx "$pkg" <<<"$pkgs" && ok "软件包: $pkg" || fail "软件包缺失: $pkg"
+done
+# zram 配置模板需在 root 阶段写入，保证 Live 与安装到硬盘的系统同时生效
+grep -q 'cat >/etc/systemd/zram-generator.conf' scripts/apply-theme.sh && ok "zram-generator.conf 由 root 阶段写入" || fail "缺少 zram-generator.conf 写入"
+
 echo "== 6. 测试辅助桩可用"
 [[ -x tests/stub-kwriteconfig6 ]] && ok "tests/stub-kwriteconfig6 可执行" || fail "测试桩不可执行"
 

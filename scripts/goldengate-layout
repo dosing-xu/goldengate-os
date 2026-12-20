@@ -96,6 +96,12 @@ case "${1:---apply}" in
         # 首次登录成功后不再需要自启动
         rm -f "$AUTOSTART_FILE"
         log "first-login layout applied"
+        # 桌面就绪提示：告诉新用户三个最常用的快捷键
+        if command -v notify-send >/dev/null 2>&1; then
+          notify-send -a "GoldenGate" -i goldengate-apple \
+            "GoldenGate OS 27 已就绪" \
+            "Super+Space 聚焦搜索 · Super+W 调度中心 · Ctrl+Space 中英文输入 · 左上角苹果图标打开启动器" >/dev/null 2>&1 || true
+        fi
       else
         sleep 3
         apply_layout && rm -f "$AUTOSTART_FILE" || log "first-login layout FAILED (可在应用菜单里点“重新应用 macOS 27 布局”)"
