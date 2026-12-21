@@ -525,12 +525,11 @@ EOF
   fi
 
   # ---- 中文输入法 fcitx5 环境变量 + 拼音配置 ----
+  # KDE Wayland 下由 KWin 以 text-input 协议拉起 fcitx5，Qt/GTK 应用无需（也不应）再设置
+  # GTK_IM_MODULE/QT_IM_MODULE —— 否则 fcitx5 会在首次登录时弹出“Wayland 诊断”通知遮挡桌面。
+  # 仅保留 XMODIFIERS 供 XWayland 旧应用输入中文。
   cat >"$cfg/plasma-workspace/env/fcitx5.sh" <<'EOF'
-export GTK_IM_MODULE=fcitx
-export QT_IM_MODULE=fcitx
 export XMODIFIERS=@im=fcitx
-export SDL_IM_MODULE=fcitx
-export GLFW_IM_MODULE=ibus
 EOF
   local fcitx_profile
   if fcitx_profile="$(resolve_asset configs/fcitx5-profile)"; then
