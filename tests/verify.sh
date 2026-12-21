@@ -66,7 +66,7 @@ done
 [[ ! -e iso/profile/airootfs/etc/systemd/system/getty@tty1.service.d/autologin.conf ]] && ok "已移除 tty1 root 自动登录（避免与 SDDM 争抢）" || fail "tty1 自动登录仍存在"
 
 echo "== 5b. 性能与易用性配置"
-for pat in 'zram-generator.conf' 'vm.swappiness' 'LatencyPolicy Low' 'Indexing-Enabled false' 'VirtualKeyboardEnabled true' 'notify-send'; do
+for pat in 'zram-generator.conf' 'vm.swappiness' 'LatencyPolicy Low' 'Indexing-Enabled false' 'VirtualKeyboardEnabled true' 'InputMethod "$vk_desktop"' 'Hidden=true' 'VirtualKeyboardLoader' '90-goldengate-vm-kwin' 'KWIN_DRM_USE_MODIFIERS=0' 'KWIN_DRM_NO_DIRECT_SCANOUT=1' 'KWIN_DRM_DISABLE_TRIPLE_BUFFERING=1' 'notify-send'; do
   grep -q "$pat" scripts/apply-theme.sh scripts/goldengate-layout && ok "已包含: $pat" || fail "缺少: $pat"
 done
 for pkg in zram-generator spectacle xdg-desktop-portal-kde plasma-systemmonitor haruna fastfetch firefox-i18n-zh-cn kde-gtk-config libnotify; do

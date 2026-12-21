@@ -254,6 +254,22 @@ install_sddm_root() {
     fi
   done
 
+  # 兼容性修补：WhiteSur-6.2 主题的 Main.qml 引用了 VirtualKeyboardLoader，而 Plasma 6.8 的
+  # org.kde.breeze.components 已不再提供该类型，SDDM 会报 “VirtualKeyboardLoader is not a type” 并回退成残缺的登录界面。
+  # 登录界面用不到屏幕键盘，这里把该块从已安装的主题里裁掉（明暗两套都处理，可重复执行）。
+  for name in WhiteSur-dark WhiteSur-light; do
+    local qml="/usr/share/sddm/themes/$name/Main.qml"
+    [[ -f "$qml" ]] || continue
+    if grep -q 'VirtualKeyboardLoader' "$qml"; then
+      awk '
+        /^[[:space:]]*VirtualKeyboardLoader[[:space:]]*\{/ { skip = 1; next }
+        skip && /^[[:space:]]*\}[[:space:]]*$/ { skip = 0; next }
+        !skip { print }
+      ' "$qml" >"$qml.tmp" && mv -f "$qml.tmp" "$qml"
+      gg_info "已修正 SDDM 主题 $name：移除不兼容的 VirtualKeyboardLoader 块"
+    fi
+  done
+
   mkdir -p /etc/sddm.conf.d
   cat >/etc/sddm.conf.d/10-goldengate.conf <<EOF
 [Theme]
@@ -290,6 +306,24 @@ vm.page-cluster = 0
 vm.watermark_boost_factor = 0
 vm.watermark_scale_factor = 125
 EOF
+
+  # 虚拟机图形兼容：VMware/KVM 等虚拟显卡（vmwgfx）上，KWin 6.8 的 OpenGL 合成会因 DRM framebuffer 创建失败
+  # （GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT → GLFramebuffer 断言/段错误）而反复崩溃重启，严重时 plasmashell
+  # 触发重启上限直接黑屏。用 systemd 用户环境生成器只在虚拟机里关闭 DRM modifiers / 直出扫描 / 三缓冲；
+  # 物理机上 systemd-detect-virt 返回 none，不注入任何变量，保持完整性能。
+  mkdir -p /usr/lib/systemd/user-environment-generators
+  cat >/usr/lib/systemd/user-environment-generators/90-goldengate-vm-kwin <<'EOF'
+#!/bin/sh
+# GoldenGate OS — 仅在虚拟机中生效的 KWin 稳定性参数（物理机直接退出，不做任何限制）
+case "$(systemd-detect-virt 2>/dev/null)" in
+  ""|none|docker|podman|systemd-nspawn|lxc|lxc-libvirt|openvz|wsl|proot|pouch|container-other|private-users)
+    exit 0 ;;
+esac
+echo "KWIN_DRM_USE_MODIFIERS=0"
+echo "KWIN_DRM_NO_DIRECT_SCANOUT=1"
+echo "KWIN_DRM_DISABLE_TRIPLE_BUFFERING=1"
+EOF
+  chmod 755 /usr/lib/systemd/user-environment-generators/90-goldengate-vm-kwin
 
   # 立即对当前运行的内核生效（chroot / Live 构建环境里可能不适用，忽略报错）
   sysctl -q --system >/dev/null 2>&1 || true
@@ -418,9 +452,20 @@ write_user_configs() {
     )
   fi
   if [[ -n "$vk_desktop" ]]; then
-    "${kw[@]}" --file kwinrc --group Wayland --key 'InputMethod[$e]' "$vk_desktop"
+    # 注意：KWin 读取的是 kwinrc [Wayland] 下名为 InputMethod 的键，值为 .desktop 文件路径（KWin 再取其中的 Exec 启动）。
+    # 不能写成 InputMethod[$e]：kwriteconfig6 会把方括号转义成字面键名，KWin 读不到，变成不生效。
+    "${kw[@]}" --file kwinrc --group Wayland --key InputMethod "$vk_desktop"
     "${kw[@]}" --file kwinrc --group Wayland --key VirtualKeyboardEnabled true
-    gg_info "fcitx5 已设为 KWin Wayland 输入法（$vk_desktop）"
+    # 只让 KWin 拉起 fcitx5（KWin 会带上 WAYLAND_SOCKET，原生 Wayland 输入法协议可用，也不再弹诊断提示）；
+    # 用 Hidden=true 屏蔽 XDG 自启动项，避免两个 fcitx5 实例互相抢 D-Bus 名称。
+    mkdir -p "$cfg/autostart"
+    cat >"$cfg/autostart/org.fcitx.Fcitx5.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Fcitx 5
+Hidden=true
+EOF
+    gg_info "fcitx5 已设为 KWin Wayland 输入法（$vk_desktop），并屏蔽其 XDG 自启动"
   else
     gg_warn "未找到 fcitx5 的 Wayland 虚拟键盘启动项，跳过 KWin 输入法配置"
   fi
