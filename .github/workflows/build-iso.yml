@@ -22,14 +22,18 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
-    container:
-      image: archlinux:latest
-      options: --privileged
+    timeout-minutes: 180
     steps:
-      - name: Install build dependencies (Arch Linux container)
-        run: |
-          pacman -Syu --noconfirm --needed archiso rsync git curl github-cli squashfs-tools libarchive
+      - name: Free disk space (remove preinstalled SDKs / toolchains)
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: false
 
       - name: Checkout
         uses: actions/checkout@v4
@@ -38,25 +42,25 @@ jobs:
         run: |
           bash tests/verify.sh
 
-      - name: Build third-party apps (WPS Office / WeChat / QQ)
-        run: |
-          bash scripts/build-aur.sh iso/profile/airootfs/opt/goldengate/aurpkgs
-
-      - name: Build ISO
+      - name: Build third-party apps + ISO (Arch Linux container)
         run: |
           set -euo pipefail
-          # 输出目录放到 tmpfs（内存盘）：成品 ISO 含 WPS/微信/QQ 约 4GB，runner 磁盘剩余空间紧张，放内存盘最稳妥
-          mkdir -p /mnt/gg-out
-          mount -t tmpfs -o size=10G tmpfs /mnt/gg-out
-          OUTDIR=/mnt/gg-out bash iso/build.sh
-          # 清理构建工作目录与外层 pacman 缓存，释放磁盘
-          rm -rf /tmp/goldengate-iso-work /var/cache/pacman/pkg/*
-          ls -lh /mnt/gg-out
+          docker run --rm --privileged \
+            -v "$PWD:$PWD" -w "$PWD" \
+            -e GITHUB_ACTIONS=true \
+            archlinux:latest bash -lc '
+              set -euo pipefail
+              pacman -Syu --noconfirm --needed archiso rsync git curl github-cli squashfs-tools libarchive
+              bash scripts/build-aur.sh iso/profile/airootfs/opt/goldengate/aurpkgs
+              OUTDIR="$PWD/out" bash iso/build.sh
+              rm -rf /tmp/goldengate-iso-work /var/cache/pacman/pkg/*
+            '
+          ls -lh out
 
       - name: Checksums
         run: |
           set -euo pipefail
-          cd /mnt/gg-out
+          cd out
           sha256sum ./*.iso > SHA256SUMS
           cat SHA256SUMS
 
@@ -65,8 +69,8 @@ jobs:
         with:
           name: goldengate-os-iso
           path: |
-            /mnt/gg-out/*.iso
-            /mnt/gg-out/SHA256SUMS
+            out/*.iso
+            out/SHA256SUMS
           retention-days: 14
           compression-level: 0
 
@@ -76,7 +80,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          cd /mnt/gg-out
+          cd out
           ISO=$(ls ./*.iso | head -n1)
           NAME=$(basename "$ISO")
           # GitHub Release 单文件上限 2GB：拆分为 1900MB 分卷后上传
@@ -88,6 +92,8 @@ jobs:
           NOTES=$(cat <<NOTES_EOF
           **GoldenGate OS 27** — Arch Linux × macOS 27 "Golden Gate" 风格桌面（Live + 安装器）
 
+          内置应用：WPS Office（替代 Microsoft Office，原生兼容 docx/xlsx/pptx）、微信 Linux 版、QQ Linux 版、Firefox、KDE 全套应用。
+
           下载全部 \`${NAME}.part-*\` 分卷与 \`SHA256SUMS\` 到同一目录后：
 
           \`\`\`bash
@@ -95,8 +101,6 @@ jobs:
           sha256sum -c SHA256SUMS
           sudo dd if=${NAME} of=/dev/sdX bs=4M status=progress oflag=sync   # 或使用 Rufus / balenaEtcher 写入 U 盘
           \`\`\`
-
-          内置应用：WPS Office（替代 Microsoft Office，原生兼容 docx/xlsx/pptx）、微信 Linux 版、QQ Linux 版、Firefox、KDE 全套应用。
 
           启动后自动进入 macOS 风格桌面（Live 用户 goldengate / 密码 goldengate，sudo 免密）；在应用菜单打开“安装 GoldenGate OS”即可安装到硬盘（安装后同样自带 WPS/微信/QQ）。
           NOTES_EOF
