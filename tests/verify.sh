@@ -37,9 +37,11 @@ done
 for pat in 'org.goldengate.menubar' 'org.goldengate.status' 'org.goldengate.widgets' 'GG_TUNE_ONLY' 'wallpaper-06-golden-gate-dark'; do
   grep -q "$pat" scripts/layout.js && ok "layout.js 含 $pat" || fail "layout.js 缺少 $pat"
 done
-[[ -s assets/icons/apple.svg ]] && ok "assets/icons/apple.svg" || fail "缺少 apple.svg"
+[[ -s assets/icons/orange.svg ]] && ok "assets/icons/orange.svg（原创橙子 Logo）" || fail "缺少 orange.svg"
 [[ -s assets/icons/avatar.png ]] && ok "assets/icons/avatar.png" || fail "缺少 avatar.png"
-grep -q 'fill="#ffffff"' assets/icons/apple.svg && ok "apple.svg 为白色填充" || fail "apple.svg 不是白色填充"
+grep -q '#FFA223' assets/icons/orange.svg && ok "orange.svg 为橙色渐变橙子" || fail "orange.svg 颜色不正确"
+[[ ! -e assets/icons/apple.svg ]] && ok "已移除苹果 Logo 素材" || fail "apple.svg 仍存在"
+grep -q 'splash/images/logo.svg' scripts/apply-theme.sh && ok "开机动画 Logo 替换为橙子" || fail "缺少开机动画 Logo 替换逻辑"
 
 echo "== 4. 配置文件检查（XML / INI / desktop）"
 if command -v python3 >/dev/null 2>&1; then

@@ -178,9 +178,9 @@ install_payload_root() {
   # 桌面小组件照片卡片（圆角透明 PNG，供 org.goldengate.widgets 引用）
   cp -f "$SHARE/photos/"*.png /usr/share/wallpapers/GoldenGate/
 
-  # 菜单栏 Apple 菜单图标（hicolor 供所有图标主题继承）
+  # 菜单栏启动器图标（原创橙子 Logo，hicolor 供所有图标主题继承）
   mkdir -p /usr/share/icons/hicolor/scalable/apps
-  cp -f "$SHARE/icons/apple.svg" /usr/share/icons/hicolor/scalable/apps/goldengate-apple.svg
+  cp -f "$SHARE/icons/orange.svg" /usr/share/icons/hicolor/scalable/apps/goldengate-apple.svg
   if command -v gtk-update-icon-cache >/dev/null 2>&1; then
     gtk-update-icon-cache -q -t /usr/share/icons/hicolor >/dev/null 2>&1 || true
   fi
@@ -402,6 +402,17 @@ write_user_configs() {
     cp -r "$SHARE/plasmoids"/org.goldengate.* "$TARGET_HOME/.local/share/plasma/plasmoids/"
     [[ "$(id -u)" -eq 0 ]] && chown -R "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/.local/share/plasma/plasmoids"
     gg_ok "已安装 GoldenGate 桌面外壳 plasmoid（菜单栏/状态栏/小组件）"
+  fi
+
+  # ---- 开机动画 Logo：把上游 WhiteSur look-and-feel 里的苹果 Logo 换成原创橙子 ----
+  if [[ -f "$SHARE/icons/orange.svg" ]]; then
+    local lf_logo
+    for lf_logo in "$TARGET_HOME"/.local/share/plasma/look-and-feel/*/contents/splash/images/logo.svg; do
+      [[ -f "$lf_logo" ]] || continue
+      cp -f "$SHARE/icons/orange.svg" "$lf_logo"
+      [[ "$(id -u)" -eq 0 ]] && chown "$TARGET_USER:$TARGET_USER" "$lf_logo"
+    done
+    gg_ok "开机动画 Logo 已替换为橙子"
   fi
 
   # ---- 关闭 KDE 空闲自动锁屏（保持 macOS 桌面观感；Super+L 仍可手动锁屏）----

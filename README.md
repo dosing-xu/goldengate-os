@@ -5,7 +5,7 @@
 - 🖥️ **开箱即用的 Live ISO**：U 盘启动 → 自动登录 → 直接进入 macOS 27 风格桌面
 - 💿 **内置安装器**：双击桌面「安装 GoldenGate OS」→ 把整套系统装到硬盘（UEFI / Legacy BIOS 均可）
 - 🎨 **完整主题栈**：WhiteSur Liquid（Plasma 主题 / 颜色 / Aurorae 窗口装饰 / Kvantum 液态玻璃 / SDDM 登录界面）+ MacTahoe 图标与指针 + Inter 字体 + KWin 模糊
-- 🍎 **macOS 布局**：顶部菜单栏（Apple 菜单 + 全局菜单 + 托盘 + 时钟）+ 底部悬浮 Dock（图标任务栏 + 回收站），首次登录自动生成
+- 🍊 **macOS 27 Golden Gate 桌面外壳**：原创橙子启动器 Logo + 仿访达菜单栏（访达/文件/编辑/显示/前往/窗口/帮助）+ 状态栏（Wi-Fi/电池/聚焦搜索/控制中心/中文日期时间）+ 92px 悬浮居中 Dock（11 个应用 + 废纸篓）+ 桌面左上角日历/天气/照片小组件，首次登录自动生成
 - 🌗 **深浅外观一键切换**：`goldengate-appearance dark|light|toggle`
 - ⚡ **流畅优先**：`zram-generator`（zstd 内存压缩交换，4GB 内存 / Live 模式也不卡）+ KWin 合成器低延迟策略 + 关闭 Baloo 后台文件索引 + GTK 应用跟随主题（`kde-gtk-config`）
 - 🧰 **日常好用**：Spectacle 截图、系统监视器、Haruna 视频播放器、fastfetch、Firefox 中文语言包；fcitx5 交给 KWin 作为 Wayland 输入法（原生 Wayland 应用可输中文，不再弹“Wayland 诊断”）；首次进入桌面会弹出快捷键提示
@@ -99,7 +99,7 @@ goldengate-layout --status      # 查看当前外观 / 壁纸 / 布局状态与�
 ├── configs/                   # fontconfig 字体替换、fcitx5 拼音配置
 ├── assets/
 │   ├── wallpapers/            # 4 张原创 2048×1152 Live 壁纸
-│   └── icons/                 # Apple 菜单图标、用户头像
+│   └── icons/                 # 原创橙子启动器 Logo、用户头像
 ├── iso/
 │   ├── build.sh               # 在 Arch 环境里构建 ISO（mkarchiso）
 │   └── profile/               # archiso profile（releng 改写：自动登录、无安装向导、直接进桌面）
@@ -132,7 +132,7 @@ sudo ./install.sh --theme-only --appearance dark   # 只安装主题/布局/登�
 |---|---|---|
 | WhiteSur-kde（含 WhiteSur Liquid 液态玻璃变体） | [vinceliuice/WhiteSur-kde](https://github.com/vinceliuice/WhiteSur-kde) @ `cf4df59` | GPL-3.0 |
 | MacTahoe 图标 / 指针 | [vinceliuice/MacTahoe-icon-theme](https://github.com/vinceliuice/MacTahoe-icon-theme) @ `839848b` | GPL-3.0 |
-| Apple 菜单图标 | [simple-icons](https://github.com/simple-icons/simple-icons)（CC0）改写为白色填充 | CC0 |
+| 菜单栏 / 开机动画 Logo | GoldenGate OS 原创橙色水果图形（`assets/icons/orange.svg`） | MIT |
 | 基础系统 | Arch Linux 官方仓库（Plasma 6.8 / Linux 7.x / SDDM / Kvantum / fcitx5 …） | 各自许可 |
 
-GoldenGate OS 自身脚本与壁纸以 MIT 许可发布，见 [LICENSE](LICENSE)。本项目与 Apple Inc. 无关，仅作桌面风格致敬。
+GoldenGate OS 自身脚本与壁纸以 MIT 许可发布，见 [LICENSE](LICENSE)。本项目与 Apple Inc. 无关，仅作桌面风格致敬；Logo 与壁纸/照片素材均为原创生成或绘制。
