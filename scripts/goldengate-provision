@@ -37,6 +37,8 @@ if [[ "$ready" -ne 1 ]]; then
   exit 1
 fi
 sleep 2
+# 关闭可能由 Plasma 首次登录自动拉起的欢迎中心，避免遮挡 Aurora 桌面
+pkill -x plasma-welcome >/dev/null 2>&1 || true
 
 notify "正在完成桌面初始化…" "应用 Aurora 桌面与橙子品牌，请稍候"
 

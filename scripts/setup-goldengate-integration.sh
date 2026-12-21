@@ -80,6 +80,17 @@ DESKTOP
 chown "$USER_NAME:$USER_NAME" "$AUTOSTART_DIR/goldengate-provision.desktop"
 chmod 644 "$AUTOSTART_DIR/goldengate-provision.desktop"
 
+# 预置 KDE 欢迎中心“已看过”标记，避免首次登录弹出默认欢迎窗口遮挡 Aurora 桌面
+PLASMA_VER="$(pacman -Q plasma-workspace 2>/dev/null | awk '{print $2}' | cut -d- -f1 || true)"
+PLASMA_VER="${PLASMA_VER:-6.8.4}"
+cat >"${USER_HOME}/.config/plasma-welcomerc" <<WELCOME_EOF
+[General]
+LastSeenVersion=${PLASMA_VER}
+LiveEnvironment=false
+WELCOME_EOF
+chown "$USER_NAME:$USER_NAME" "${USER_HOME}/.config/plasma-welcomerc"
+chmod 644 "${USER_HOME}/.config/plasma-welcomerc"
+
 # 首次登录前清除可能残留的完成标记，确保装好的系统第一次进入桌面就会应用 Aurora
 rm -f "${USER_HOME}/.config/goldengate/provisioned" "${USER_HOME}/.config/goldengate/aurora-complete"
 chown -R "$USER_NAME:$USER_NAME" "${USER_HOME}/.config" 2>/dev/null || true
