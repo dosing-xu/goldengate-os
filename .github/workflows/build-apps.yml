@@ -43,7 +43,8 @@ jobs:
             archlinux:latest bash -lc '
               set -euo pipefail
               pacman -Syu --noconfirm --needed base-devel sudo file git curl libarchive xz zstd patchelf desktop-file-utils pacman-contrib
-              OUTDIR="$PWD/out-apps" bash scripts/build-app-pack.sh "$OUTDIR"
+              OUTDIR="$PWD/out-apps"
+              bash scripts/build-app-pack.sh "$OUTDIR"
               rm -rf /tmp/gg-app-pack /var/cache/pacman/pkg/* 2>/dev/null || true
             '
           ls -lh out-apps
