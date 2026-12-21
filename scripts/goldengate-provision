@@ -59,6 +59,15 @@ if [[ ! -e "$HOME/.local/share/aurora/source" ]]; then
     notify "桌面初始化失败" "Aurora 安装未完成，日志: $LOG"
     exit 1
   fi
+  # Aurora 的 panels 步骤会重启 plasmashell，等它重新就绪再写橙子图标与壁纸
+  for _ in $(seq 1 40); do
+    if pgrep -u "$(id -u)" -x plasmashell >/dev/null 2>&1 && \
+       timeout 3 qdbus6 org.kde.plasmashell /PlasmaShell >/dev/null 2>&1; then
+      break
+    fi
+    sleep 1
+  done
+  sleep 3
 fi
 
 # 3. 中文输入法：fcitx5 交给 KWin Wayland 启动
