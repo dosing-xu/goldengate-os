@@ -21,8 +21,13 @@ KEEP_PACMAN_CACHE=1 bash "$ROOT/scripts/build-aur.sh" "$PKGS"
 echo "==> [2/5] 安装到构建容器以计算完整运行时依赖"
 pacman -U --noconfirm --needed "$PKGS"/*.pkg.tar.zst
 
-mapfile -t APP_PKGS < <(for f in "$PKGS"/*.pkg.tar.zst; do pacman -Qp --format '%n' "$f"; done | sort -u)
-mapfile -t CLOSURE < <(pactree -u -n "${APP_PKGS[@]}" | sort -u)
+pkgname_of_file() { pacman -Qp "$1" 2>/dev/null | awk '{print $1}'; }
+mapfile -t APP_PKGS < <(for f in "$PKGS"/*.pkg.tar.zst; do pkgname_of_file "$f"; done | grep -v '^$' | sort -u)
+[[ ${#APP_PKGS[@]} -gt 0 ]] || { echo "未解析到应用包名" >&2; exit 1; }
+CLOSURE_RAW="$WORK/closure.txt"
+: > "$CLOSURE_RAW"
+for p in "${APP_PKGS[@]}"; do pactree -u "$p" >> "$CLOSURE_RAW" 2>/dev/null || echo "$p" >> "$CLOSURE_RAW"; done
+mapfile -t CLOSURE < <(sed '/^$/d' "$CLOSURE_RAW" | sort -u)
 is_app_pkg() { local n="$1" a; for a in "${APP_PKGS[@]}"; do [[ "$a" == "$n" ]] && return 0; done; return 1; }
 
 echo "==> [3/5] 下载官方仓库运行时依赖（${#CLOSURE[@]} 个包）"
@@ -32,19 +37,19 @@ for n in "${CLOSURE[@]}"; do
 done
 # 用空的临时 cachedir 重新下载依赖闭包，确保不混入构建工具缓存；已安装的同版本包也强制下载
 DEP_CACHE="$WORK/official-cache"
-mkdir -p "$DEP_CACHE"
+EMPTY_DB="$WORK/empty-pacman-db"
+mkdir -p "$DEP_CACHE" "$EMPTY_DB/local" "$EMPTY_DB/sync"
 if ((${#OFFICIAL[@]})); then
-  pacman -Sy --noconfirm >/dev/null
-  pacman -Sw --noconfirm --cachedir "$DEP_CACHE" "${OFFICIAL[@]}"
+  # 用空 local db + 同步仓库索引，强制下载闭包内全部官方包（包括构建容器已预装的 glibc 等基础库）
+  cp -a /var/lib/pacman/sync/. "$EMPTY_DB/sync/"
+  pacman --dbpath "$EMPTY_DB" --cachedir "$DEP_CACHE" -Syw --noconfirm "${OFFICIAL[@]}"
 fi
-# 对已安装且 pacman 认为 nothing to do 的包，直接从当前 pacman 缓存补齐
-for f in "$DEP_CACHE"/*.pkg.tar.zst /var/cache/pacman/pkg/*.pkg.tar.zst; do
+# 仅复制闭包内包，避免带入构建工具链
+for f in "$DEP_CACHE"/*.pkg.tar.zst; do
   [[ -f "$f" ]] || continue
-  # 用 pacman 解析真实包名更可靠
-  real="$(pacman -Qp --format '%n' "$f" 2>/dev/null || true)"
+  real="$(pkgname_of_file "$f" || true)"
   [[ -n "$real" ]] || continue
-  if is_app_pkg "$real"; then continue; fi
-  # 仅复制闭包内包，避免带入构建工具链
+  is_app_pkg "$real" && continue
   if printf '%s\n' "${OFFICIAL[@]}" | grep -qxF "$real"; then
     cp -f "$f" "$PKGS/" 2>/dev/null || true
   fi
