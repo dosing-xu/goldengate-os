@@ -88,6 +88,25 @@ done
 # zram 配置模板需在 root 阶段写入，保证 Live 与安装到硬盘的系统同时生效
 grep -q 'cat >/etc/systemd/zram-generator.conf' scripts/apply-theme.sh && ok "zram-generator.conf 由 root 阶段写入" || fail "缺少 zram-generator.conf 写入"
 
+echo "== 5c. 第三方中文应用（WPS Office / 微信 / QQ）"
+[[ -s scripts/build-aur.sh ]] && ok "scripts/build-aur.sh 存在" || fail "缺少 scripts/build-aur.sh"
+for pat in 'wps-office' 'linuxqq' 'wechat-universal-bwrap' 'WECHAT_ALIAS_ICON=yes' 'makepkg'; do
+  grep -q "$pat" scripts/build-aur.sh && ok "build-aur.sh 含 $pat" || fail "build-aur.sh 缺少 $pat"
+done
+grep -q 'Build third-party apps' .github/workflows/build-iso.yml && ok "CI 已接入第三方应用构建" || fail "CI 未接入第三方应用构建"
+grep -q 'aurpkgs' iso/profile/airootfs/root/customize_airootfs.sh && ok "Live 构建期安装第三方应用" || fail "Live 未安装第三方应用"
+grep -q 'aurpkgs' scripts/chroot-setup.sh && grep -q 'aurpkgs' install.sh && ok "安装到硬盘时同步安装第三方应用" || fail "目标系统未接入第三方应用"
+for pat in 'wps-office-wps.desktop' 'wps-office-et.desktop' 'wps-office-wpp.desktop'; do
+  grep -q "$pat" scripts/layout.js iso/profile/airootfs/root/customize_airootfs.sh scripts/chroot-setup.sh && ok "Dock/默认关联含 $pat" || fail "缺少 $pat"
+done
+for pat in 'wechat-universal.desktop' 'qq.desktop'; do
+  grep -q "$pat" scripts/layout.js && ok "Dock 含 $pat" || fail "Dock 缺少 $pat"
+done
+for pkg in fontconfig xorg-mkfontscale bubblewrap flatpak-xdg-utils pipewire-jack openslide gjs libayatana-appindicator; do
+  pkgs="$( source scripts/packages.sh; gg_package_list live; gg_package_list target )"
+  grep -qx "$pkg" <<<"$pkgs" && ok "第三方应用依赖: $pkg" || fail "第三方应用依赖缺失: $pkg"
+done
+
 echo "== 6. 测试辅助桩可用"
 [[ -x tests/stub-kwriteconfig6 ]] && ok "tests/stub-kwriteconfig6 可执行" || fail "测试桩不可执行"
 

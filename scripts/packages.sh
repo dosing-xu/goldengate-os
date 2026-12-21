@@ -74,6 +74,46 @@ zip
 7zip
 htop
 bash-completion
+# ---- 第三方中文应用（WPS Office / 微信 / QQ）的运行时依赖 ----
+# WPS Office
+fontconfig
+xorg-mkfontscale
+libxrender
+desktop-file-utils
+shared-mime-info
+glu
+sdl2
+hicolor-icon-theme
+libxss
+sqlite
+libtool
+libxslt
+libjpeg-turbo
+cups
+pango
+# 微信 Linux 版
+at-spi2-core
+bubblewrap
+flatpak-xdg-utils
+pipewire-jack
+libpulse
+libxcomposite
+libxdamage
+libxkbcommon-x11
+libxrandr
+xcb-util-image
+xcb-util-keysyms
+xcb-util-renderutil
+xcb-util-wm
+xdg-desktop-portal
+# QQ Linux 版
+nss
+alsa-lib
+gtk3
+gjs
+openjpeg2
+openslide
+libayatana-appindicator
 EOF
 }
 

@@ -30,6 +30,37 @@ for g in wheel video audio storage input power rfkill network optical scanner lp
 done
 chown -R goldengate:goldengate /home/goldengate
 
+# ---- 安装第三方中文应用（WPS Office / 微信 / QQ，由 scripts/build-aur.sh 提前打好包）----
+AURPKGS=/opt/goldengate/aurpkgs
+if compgen -G "$AURPKGS/*.pkg.tar.zst" >/dev/null; then
+  echo "[Goldengate] 安装第三方中文应用：WPS Office / 微信 / QQ ..."
+  pacman -U --noconfirm --needed "$AURPKGS"/*.pkg.tar.zst
+  update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
+  update-mime-database /usr/share/mime >/dev/null 2>&1 || true
+  fc-cache -f >/dev/null 2>&1 || true
+  # 默认用 WPS 打开 Office 文档（Word / Excel / PowerPoint / PDF）
+  for m in \
+    application/msword application/vnd.ms-word \
+    application/vnd.openxmlformats-officedocument.wordprocessingml.document \
+    application/rtf text/rtf; do
+    runuser -u goldengate -- env HOME=/home/goldengate xdg-mime default wps-office-wps.desktop "$m" >/dev/null 2>&1 || true
+  done
+  for m in \
+    application/vnd.ms-excel application/vnd.ms-excel.sheet.macroenabled.12 \
+    application/vnd.openxmlformats-officedocument.spreadsheetml.sheet \
+    text/csv application/csv; do
+    runuser -u goldengate -- env HOME=/home/goldengate xdg-mime default wps-office-et.desktop "$m" >/dev/null 2>&1 || true
+  done
+  for m in \
+    application/vnd.ms-powerpoint application/vnd.ms-powerpoint.presentation.macroenabled.12 \
+    application/vnd.openxmlformats-officedocument.presentationml.presentation; do
+    runuser -u goldengate -- env HOME=/home/goldengate xdg-mime default wps-office-wpp.desktop "$m" >/dev/null 2>&1 || true
+  done
+  runuser -u goldengate -- env HOME=/home/goldengate xdg-mime default wps-office-pdf.desktop application/pdf >/dev/null 2>&1 || true
+else
+  echo "[Goldengate] 未找到 /opt/goldengate/aurpkgs，跳过第三方应用安装"
+fi
+
 # ---- 应用 GoldenGate 主题（系统资源 + SDDM + 用户 KDE 配置）----
 bash "$SRC/scripts/apply-theme.sh" \
   --user goldengate --home /home/goldengate \

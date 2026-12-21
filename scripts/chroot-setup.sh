@@ -140,6 +140,35 @@ mkinitcpio -P >/dev/null 2>&1 || gg_warn "mkinitcpio -P 返回非零（内核更
 [[ -f /boot/initramfs-linux.img ]] || gg_die "缺少 /boot/initramfs-linux.img"
 gg_ok "initramfs 就绪"
 
+# ---- 5.5 安装第三方中文应用（WPS Office / 微信 / QQ）----
+if compgen -G "/opt/goldengate/aurpkgs/*.pkg.tar.zst" >/dev/null; then
+  gg_step "[chroot 5.5/8] 安装第三方中文应用（WPS Office / 微信 / QQ）"
+  pacman -U --noconfirm --needed /opt/goldengate/aurpkgs/*.pkg.tar.zst
+  update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
+  update-mime-database /usr/share/mime >/dev/null 2>&1 || true
+  fc-cache -f >/dev/null 2>&1 || true
+  for m in \
+    application/msword application/vnd.ms-word \
+    application/vnd.openxmlformats-officedocument.wordprocessingml.document \
+    application/rtf text/rtf; do
+    runuser -u "$USER_NAME" -- env HOME="/home/${USER_NAME}" xdg-mime default wps-office-wps.desktop "$m" >/dev/null 2>&1 || true
+  done
+  for m in \
+    application/vnd.ms-excel application/vnd.ms-excel.sheet.macroenabled.12 \
+    application/vnd.openxmlformats-officedocument.spreadsheetml.sheet \
+    text/csv application/csv; do
+    runuser -u "$USER_NAME" -- env HOME="/home/${USER_NAME}" xdg-mime default wps-office-et.desktop "$m" >/dev/null 2>&1 || true
+  done
+  for m in \
+    application/vnd.ms-powerpoint application/vnd.ms-powerpoint.presentation.macroenabled.12 \
+    application/vnd.openxmlformats-officedocument.presentationml.presentation; do
+    runuser -u "$USER_NAME" -- env HOME="/home/${USER_NAME}" xdg-mime default wps-office-wpp.desktop "$m" >/dev/null 2>&1 || true
+  done
+  runuser -u "$USER_NAME" -- env HOME="/home/${USER_NAME}" xdg-mime default wps-office-pdf.desktop application/pdf >/dev/null 2>&1 || true
+  rm -rf /opt/goldengate/aurpkgs
+  gg_ok "WPS Office / 微信 / QQ 已安装并设为 Office 文档默认应用"
+fi
+
 # ---- 6. 应用 GoldenGate 主题 ----
 gg_step "[chroot 6/8] 应用 GoldenGate 主题（外观: $APPEARANCE）"
 if [[ ! -f "$UPSTREAM/WhiteSur-kde/install.sh" || ! -f "$UPSTREAM/MacTahoe-icon-theme/install.sh" ]]; then

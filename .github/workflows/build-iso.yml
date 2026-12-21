@@ -38,12 +38,16 @@ jobs:
         run: |
           bash tests/verify.sh
 
+      - name: Build third-party apps (WPS Office / WeChat / QQ)
+        run: |
+          bash scripts/build-aur.sh iso/profile/airootfs/opt/goldengate/aurpkgs
+
       - name: Build ISO
         run: |
           set -euo pipefail
-          # 输出目录放到 tmpfs（内存盘）：成品 ISO 约 2.4GB，runner 磁盘剩余空间紧张，放内存盘最稳妥
+          # 输出目录放到 tmpfs（内存盘）：成品 ISO 含 WPS/微信/QQ 约 4GB，runner 磁盘剩余空间紧张，放内存盘最稳妥
           mkdir -p /mnt/gg-out
-          mount -t tmpfs -o size=7G tmpfs /mnt/gg-out
+          mount -t tmpfs -o size=10G tmpfs /mnt/gg-out
           OUTDIR=/mnt/gg-out bash iso/build.sh
           # 清理构建工作目录与外层 pacman 缓存，释放磁盘
           rm -rf /tmp/goldengate-iso-work /var/cache/pacman/pkg/*
@@ -92,7 +96,9 @@ jobs:
           sudo dd if=${NAME} of=/dev/sdX bs=4M status=progress oflag=sync   # 或使用 Rufus / balenaEtcher 写入 U 盘
           \`\`\`
 
-          启动后自动进入 macOS 风格桌面（Live 用户 goldengate / 密码 goldengate，sudo 免密）；双击桌面“安装 GoldenGate OS”即可安装到硬盘。
+          内置应用：WPS Office（替代 Microsoft Office，原生兼容 docx/xlsx/pptx）、微信 Linux 版、QQ Linux 版、Firefox、KDE 全套应用。
+
+          启动后自动进入 macOS 风格桌面（Live 用户 goldengate / 密码 goldengate，sudo 免密）；在应用菜单打开“安装 GoldenGate OS”即可安装到硬盘（安装后同样自带 WPS/微信/QQ）。
           NOTES_EOF
           )
           gh release create iso-latest "$ISO".part-* SHA256SUMS \

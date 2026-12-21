@@ -5,9 +5,10 @@
 - 🖥️ **开箱即用的 Live ISO**：U 盘启动 → 自动登录 → 直接进入 macOS 27 风格桌面
 - 💿 **内置安装器**：双击桌面「安装 GoldenGate OS」→ 把整套系统装到硬盘（UEFI / Legacy BIOS 均可）
 - 🎨 **完整主题栈**：WhiteSur Liquid（Plasma 主题 / 颜色 / Aurorae 窗口装饰 / Kvantum 液态玻璃 / SDDM 登录界面）+ MacTahoe 图标与指针 + Inter 字体 + KWin 模糊
-- 🍊 **macOS 27 Golden Gate 桌面外壳**：原创橙子启动器 Logo + 仿访达菜单栏（访达/文件/编辑/显示/前往/窗口/帮助）+ 状态栏（Wi-Fi/电池/聚焦搜索/控制中心/中文日期时间）+ 92px 悬浮居中 Dock（11 个应用 + 废纸篓）+ 桌面左上角日历/天气/照片小组件，首次登录自动生成
+- 🍊 **macOS 27 Golden Gate 桌面外壳**：原创橙子启动器 Logo + 仿访达菜单栏（访达/文件/编辑/显示/前往/窗口/帮助）+ 状态栏（Wi-Fi/电池/聚焦搜索/控制中心/中文日期时间）+ 92px 悬浮居中 Dock（14 个应用 + 废纸篓）+ 桌面左上角日历/天气/照片小组件，首次登录自动生成
 - 🌗 **深浅外观一键切换**：`goldengate-appearance dark|light|toggle`
 - ⚡ **流畅优先**：`zram-generator`（zstd 内存压缩交换，4GB 内存 / Live 模式也不卡）+ KWin 合成器低延迟策略 + 关闭 Baloo 后台文件索引 + GTK 应用跟随主题（`kde-gtk-config`）
+- 🧰 **开箱即用的国产办公/通讯套件**：内置 **WPS Office**（文字/表格/演示/PDF，原生兼容 docx/xlsx/pptx，默认打开 Office 文档）、**微信 Linux 版**、**QQ Linux 版**（均为腾讯/金山官方 Linux 原生客户端，已固定进 Dock；微软 Office 无 Linux 原生版，WPS 是更稳妥的替代）
 - 🧰 **日常好用**：Spectacle 截图、系统监视器、Haruna 视频播放器、fastfetch、Firefox 中文语言包；fcitx5 交给 KWin 作为 Wayland 输入法（原生 Wayland 应用可输中文，不再弹“Wayland 诊断”）；首次进入桌面会弹出快捷键提示
 - 🔍 **Spotlight**：`Super(Command) + Space` 呼出 KRunner；`Super + W` 打开调度中心（概览）
 - 🇨🇳 **中文环境**：zh_CN.UTF-8、Noto CJK 字体、fcitx5 拼音（`Ctrl + Space` 切换）
@@ -57,7 +58,7 @@ sha256sum -c SHA256SUMS
 | 启动方式 | UEFI：GPT + 1G ESP + systemd-boot；BIOS：GPT + 8M BIOS boot + GRUB |
 | 根分区 | ext4（卷标 `GOLDENGATE`），另建 4G `/swapfile`（`--swap-size 0` 可关闭） |
 | 时区 / 语言 | Asia/Shanghai / zh_CN.UTF-8 |
-| 预装应用 | Firefox（含中文语言包）、Dolphin、Konsole、Kate、Ark、Gwenview、Okular、KCalc、Haruna 视频、Spectacle 截图、系统监视器、fastfetch、系统设置、Discover 等 |
+| 预装应用 | **WPS Office（文字/表格/演示/PDF）**、**微信 Linux 版**、**QQ Linux 版**、Firefox（含中文语言包）、Dolphin、Konsole、Kate、Ark、Gwenview、Okular、KCalc、Haruna 视频、Spectacle 截图、系统监视器、fastfetch、系统设置、Discover 等 |
 
 安装完成后 `reboot` 并拔出安装介质即可。
 

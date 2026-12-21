@@ -4,7 +4,7 @@
 // 通过 org.kde.PlasmaShell.evaluateScript (D-Bus) 在运行中的 plasmashell 里执行：
 //   - 顶部菜单栏：Apple 菜单(Kickoff) + 自定义访达菜单栏(org.goldengate.menubar)
 //                 + 弹簧 + 自定义状态栏(org.goldengate.status：Wi-Fi/电池/聚焦/控制中心/中文日期时间)
-//   - 底部悬浮 Dock：icontasks(11 个 macOS 风格应用图标) + 分隔符 + 回收站
+//   - 底部悬浮 Dock：icontasks(14 个 macOS 风格应用图标) + 分隔符 + 回收站
 //   - 桌面左上角小组件：日历 + 天气 + 照片卡片(org.goldengate.widgets)
 //   - 桌面壁纸（深色默认 wallpaper-06-golden-gate-dark / 浅色默认 wallpaper-05-golden-gate-light）
 //
@@ -124,12 +124,15 @@
     dock.opacity = "translucent";
     dock.hiding = dockAutohide ? "dodgewindows" : "none";
 
-    // 4.1  图标任务管理器：仿 macOS 27 Dock 的 11 个常驻应用（访达/浏览器/终端/绘图/图库/视频/计算器/截屏/活动监视/设置/App Store）
+    // 4.1  图标任务管理器：仿 macOS 27 Dock 的 14 个常驻应用（访达/浏览器/微信/QQ/WPS/终端/绘图/图库/视频/计算器/截屏/活动监视/设置/App Store）
     var tasks = dock.addWidget("org.kde.plasma.icontasks");
     tasks.currentConfigGroup = ["General"];
     tasks.writeConfig("launchers", [
         "applications:org.kde.dolphin.desktop",
         "preferred://browser",
+        "applications:wechat-universal.desktop",
+        "applications:qq.desktop",
+        "applications:wps-office-wps.desktop",
         "applications:org.kde.konsole.desktop",
         "applications:org.kde.kate.desktop",
         "applications:org.kde.gwenview.desktop",

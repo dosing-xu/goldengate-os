@@ -271,6 +271,17 @@ else
   gg_info "未找到本地主题源码，首次配置时将自动联网下载（约 130 MB）"
 fi
 
+# 复制第三方中文应用包（WPS / 微信 / QQ），供目标系统本地离线安装
+AUR_SRC=""
+for cand in /opt/goldengate/aurpkgs "$SRC_ROOT/../aurpkgs"; do
+  if compgen -G "$cand/*.pkg.tar.zst" >/dev/null 2>&1; then AUR_SRC="$cand"; break; fi
+done
+if [[ -n "$AUR_SRC" ]]; then
+  mkdir -p /mnt/opt/goldengate/aurpkgs
+  cp -f "$AUR_SRC"/*.pkg.tar.zst /mnt/opt/goldengate/aurpkgs/
+  gg_ok "第三方应用包已复制（WPS Office / 微信 / QQ）"
+fi
+
 # ---- 5. chroot 内配置 ----
 gg_step "5/7 在目标系统内写入配置、用户、引导与主题（arch-chroot）"
 ROOT_SRC="$(blkid -s PARTUUID -o value "$P_ROOT" 2>/dev/null || true)"
