@@ -143,7 +143,11 @@ gg_ok "initramfs 就绪"
 # ---- 5.5 安装第三方中文应用（WPS Office / 微信 / QQ）----
 if compgen -G "/opt/goldengate/aurpkgs/*.pkg.tar.zst" >/dev/null; then
   gg_step "[chroot 5.5/8] 安装第三方中文应用（WPS Office / 微信 / QQ）"
-  pacman -U --noconfirm --needed /opt/goldengate/aurpkgs/*.pkg.tar.zst
+  PACMAN_NOSPACE=/tmp/pacman-nospace.conf
+  cp /etc/pacman.conf "$PACMAN_NOSPACE"
+  sed -i 's/^CheckSpace/#CheckSpace/' "$PACMAN_NOSPACE"
+  pacman -U --config "$PACMAN_NOSPACE" --noconfirm --needed /opt/goldengate/aurpkgs/*.pkg.tar.zst
+  rm -f "$PACMAN_NOSPACE"
   update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
   update-mime-database /usr/share/mime >/dev/null 2>&1 || true
   fc-cache -f >/dev/null 2>&1 || true

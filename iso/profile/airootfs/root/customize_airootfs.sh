@@ -34,7 +34,11 @@ chown -R goldengate:goldengate /home/goldengate
 AURPKGS=/opt/goldengate/aurpkgs
 if compgen -G "$AURPKGS/*.pkg.tar.zst" >/dev/null; then
   echo "[Goldengate] 安装第三方中文应用：WPS Office / 微信 / QQ ..."
-  pacman -U --noconfirm --needed "$AURPKGS"/*.pkg.tar.zst
+  PACMAN_NOSPACE=/tmp/pacman-nospace.conf
+  cp /etc/pacman.conf "$PACMAN_NOSPACE"
+  sed -i 's/^CheckSpace/#CheckSpace/' "$PACMAN_NOSPACE"
+  pacman -U --config "$PACMAN_NOSPACE" --noconfirm --needed "$AURPKGS"/*.pkg.tar.zst
+  rm -f "$PACMAN_NOSPACE"
   update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
   update-mime-database /usr/share/mime >/dev/null 2>&1 || true
   fc-cache -f >/dev/null 2>&1 || true

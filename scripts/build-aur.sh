@@ -21,15 +21,9 @@ if [[ "$(id -u)" -ne 0 ]]; then
 fi
 
 echo "==> [1/4] 准备 AUR 构建环境"
-# 构建工具 + 三款应用的运行时依赖（一次性装进构建容器，makepkg 使用 --nodeps 离线打包）
+# 只安装打包必需的工具（三款应用都是官方二进制重打包，不需要编译依赖；ISO 的运行时依赖由 packages.sh 负责）
 pacman -Syu --noconfirm --needed \
-  base-devel sudo file git curl libarchive xz zstd patchelf dpkg desktop-file-utils \
-  fontconfig xorg-mkfontscale libxrender shared-mime-info xdg-utils glu sdl2 \
-  hicolor-icon-theme libxss sqlite libtool libxslt libjpeg-turbo cups pango \
-  at-spi2-core bubblewrap flatpak-xdg-utils pipewire-jack libpulse libxcomposite \
-  libxdamage libxkbcommon-x11 libxrandr xcb-util-image xcb-util-keysyms \
-  xcb-util-renderutil xcb-util-wm xdg-desktop-portal xdg-user-dirs \
-  nss alsa-lib gtk3 gjs openjpeg2 openslide libayatana-appindicator >/dev/null
+  base-devel sudo file git curl libarchive xz zstd patchelf desktop-file-utils >/dev/null
 if ! id builder >/dev/null 2>&1; then
   useradd -m -s /bin/bash builder
 fi
@@ -40,6 +34,10 @@ BUILD_ROOT=/tmp/gg-aur-build
 REPO_DIR="$BUILD_ROOT/repo"
 rm -rf "$BUILD_ROOT"
 mkdir -p "$REPO_DIR" "$BUILD_ROOT/src"
+# 关闭 debug 分包与 LTO（WPS 自带二进制不需要 debug 符号，避免凭空多出几百 MB）
+MAKEPKG_CONF="$BUILD_ROOT/makepkg.conf"
+sed 's/^OPTIONS=.*/OPTIONS=(strip docs !libtool !staticlibs emptydirs zipman purge !debug !lto)/' \
+  /etc/makepkg.conf >"$MAKEPKG_CONF"
 chown -R builder:builder "$BUILD_ROOT"
 
 # 逐个从 AUR 拉取 PKGBUILD，由普通用户 makepkg 下载厂商官方安装包并重打包
@@ -55,7 +53,7 @@ build_aur() {
       HOME=/home/builder \
       WECHAT_ALIAS_ICON=yes \
       PKGDEST="$REPO_DIR" \
-      makepkg -d -f --noconfirm --noprogressbar --cleanbuild --clean
+      makepkg --config "$MAKEPKG_CONF" -d -f --noconfirm --noprogressbar --cleanbuild --clean
   )
   # 每构建完一个就清理源码/中间文件，节约 runner 磁盘
   rm -rf "$dir"
@@ -68,7 +66,7 @@ build_aur wechat-universal-bwrap
 
 echo "==> [3/4] 校验产物"
 mkdir -p "$OUT"
-rm -f "$OUT"/*.pkg.tar.zst
+rm -f "$OUT"/*.pkg.tar.zst "$REPO_DIR"/*-debug-*.pkg.tar.zst
 cp -f "$REPO_DIR"/*.pkg.tar.zst "$OUT"/
 ls -lh "$OUT"
 
