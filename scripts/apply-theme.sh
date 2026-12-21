@@ -404,6 +404,18 @@ write_user_configs() {
     gg_ok "已安装 GoldenGate 桌面外壳 plasmoid（菜单栏/状态栏/小组件）"
   fi
 
+  # ---- 修复 MacTahoe 指针主题（否则 KWin Wayland 下鼠标指针完全不可见）----
+  # 上游 MacTahoe-icon-theme 的 cursors_scalable/ 目录结构是坏的（子项是指向不存在目标的符号链接），
+  # KWin 6 会优先读取 cursors_scalable 并反复报 “Failed to render …/default/default.svg”，结果画面里看不到鼠标。
+  # 删掉坏的 cursors_scalable，让 KWin 回退到同主题内完好的 XCursor 位图（cursors/，Xcursor data v1.0）。
+  local cdir
+  for cdir in "$TARGET_HOME"/.local/share/icons/MacTahoe*-cursors; do
+    [[ -d "$cdir" ]] || continue
+    rm -rf "$cdir/cursors_scalable"
+    [[ "$(id -u)" -eq 0 ]] && chown -R "$TARGET_USER:$TARGET_USER" "$cdir"
+  done
+  gg_ok "鼠标指针主题已修复（回退到 XCursor 位图）"
+
   # ---- 开机动画 Logo：把上游 WhiteSur look-and-feel 里的苹果 Logo 换成原创橙子 ----
   if [[ -f "$SHARE/icons/orange.svg" ]]; then
     local lf_logo
