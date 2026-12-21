@@ -31,6 +31,26 @@ if ! pacman -Q aurora-theme >/dev/null 2>&1; then
   rm -f "$PACMAN_NOSPACE"
 fi
 
+# Aurora 1.5.2 的 build_icon_theme.py 对 pacman -Qo 输出未做空行保护，遇到异常行会在
+# `owners[path] = rest.split()[0]` 抛 IndexError，导致首次初始化在 files 步骤失败。
+# 这里对包内脚本做幂等修补，保证 Live 与安装后的系统都能直接完成初始化。
+ICON_SCRIPT=/usr/share/aurora/themes/icons/build_icon_theme.py
+if [[ -f "$ICON_SCRIPT" ]]; then
+  python3 - "$ICON_SCRIPT" <<'PYICON'
+import sys
+from pathlib import Path
+p = Path(sys.argv[1])
+s = p.read_text()
+old = '    path, _, rest = line.partition(" is owned by ")\n    owners[path] = rest.split()[0]\n'
+new = '    path, _, rest = line.partition(" is owned by ")\n    if not rest.strip():\n        continue\n    owners[path] = rest.split()[0]\n'
+if old in s:
+    p.write_text(s.replace(old, new, 1))
+    print("[Goldengate] 已修补 Aurora build_icon_theme.py")
+else:
+    print("[Goldengate] Aurora build_icon_theme.py 无需修补")
+PYICON
+fi
+
 echo "[Goldengate] 安装初始化脚本、橙子素材与壁纸"
 install -Dm755 "$SRC/scripts/goldengate-provision" /usr/local/bin/goldengate-provision
 install -Dm755 "$SRC/scripts/goldengate-perftier" /usr/local/bin/goldengate-perftier
@@ -44,7 +64,8 @@ install -Dm644 "$AURORA_DIR/NOTICE.md" /usr/share/doc/goldengate-os/AURORA-NOTIC
 install -Dm644 "$AURORA_DIR/UPSTREAM.md" /usr/share/doc/goldengate-os/AURORA-UPSTREAM.md 2>/dev/null || true
 
 AUTOSTART_DIR="${USER_HOME}/.config/autostart"
-install -d -o "$USER_NAME" -g "$USER_NAME" -m 755 "$AUTOSTART_DIR"
+install -d "$AUTOSTART_DIR"
+chown "$USER_NAME:$USER_NAME" "$(dirname "$AUTOSTART_DIR")" "$AUTOSTART_DIR"
 cat >"$AUTOSTART_DIR/goldengate-provision.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application
@@ -60,8 +81,8 @@ chown "$USER_NAME:$USER_NAME" "$AUTOSTART_DIR/goldengate-provision.desktop"
 chmod 644 "$AUTOSTART_DIR/goldengate-provision.desktop"
 
 # 首次登录前清除可能残留的完成标记，确保装好的系统第一次进入桌面就会应用 Aurora
-rm -f "${USER_HOME}/.config/goldengate/provisioned"
-chown -R "$USER_NAME:$USER_NAME" "${USER_HOME}/.config/autostart" 2>/dev/null || true
+rm -f "${USER_HOME}/.config/goldengate/provisioned" "${USER_HOME}/.config/goldengate/aurora-complete"
+chown -R "$USER_NAME:$USER_NAME" "${USER_HOME}/.config" 2>/dev/null || true
 
 # 仅在虚拟机中注入 KWin 稳定性参数；物理机（含 1050 Ti）不降级、不关闭三缓冲
 mkdir -p /usr/lib/systemd/user-environment-generators

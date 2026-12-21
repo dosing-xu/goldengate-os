@@ -7,6 +7,7 @@ mkdir -p "$LOG_DIR"
 LOG="$LOG_DIR/provision.log"
 AUTOSTART="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/goldengate-provision.desktop"
 MARKER="${XDG_CONFIG_HOME:-$HOME/.config}/goldengate/provisioned"
+AURORA_DONE="${XDG_CONFIG_HOME:-$HOME/.config}/goldengate/aurora-complete"
 AURORA_SRC="/usr/share/aurora"
 WALLPAPER="/usr/share/wallpapers/GoldenGate/wallpaper-06-golden-gate-dark.png"
 ORANGE="/usr/share/goldengate/orange.svg"
@@ -40,11 +41,26 @@ sleep 2
 notify "正在完成桌面初始化…" "应用 Aurora 桌面与橙子品牌，请稍候"
 
 # 2. 应用 Aurora（固定版本包，预构建部件，无需编译）
-if [[ ! -e "$HOME/.local/share/aurora/source" ]]; then
+# 用独立完成标记判定，避免半途失败时 ~/.local/share/aurora/source 已存在而误跳过安装
+if [[ ! -f "$AURORA_DONE" ]]; then
   if [[ ! -x "$AURORA_SRC/install.sh" ]]; then
     notify "桌面初始化失败" "找不到 /usr/share/aurora/install.sh"
     echo "缺少 $AURORA_SRC/install.sh"
     exit 1
+  fi
+  # 兜底修补 Aurora 图标脚本的 pacman -Qo 空行解析问题（ISO 内已预修补，幂等）
+  ICON_SCRIPT="$AURORA_SRC/themes/icons/build_icon_theme.py"
+  if [[ -f "$ICON_SCRIPT" ]] && ! grep -q 'if not rest.strip()' "$ICON_SCRIPT"; then
+    sudo -n python3 - "$ICON_SCRIPT" <<'PYICON' || true
+import sys
+from pathlib import Path
+p = Path(sys.argv[1])
+s = p.read_text()
+old = '    path, _, rest = line.partition(" is owned by ")\n    owners[path] = rest.split()[0]\n'
+new = '    path, _, rest = line.partition(" is owned by ")\n    if not rest.strip():\n        continue\n    owners[path] = rest.split()[0]\n'
+if old in s:
+    p.write_text(s.replace(old, new, 1))
+PYICON
   fi
   for ask in /usr/lib/ssh/ksshaskpass /usr/bin/ksshaskpass; do
     if [[ -x "$ask" ]]; then export SUDO_ASKPASS="$ask"; break; fi
@@ -59,16 +75,20 @@ if [[ ! -e "$HOME/.local/share/aurora/source" ]]; then
     notify "桌面初始化失败" "Aurora 安装未完成，日志: $LOG"
     exit 1
   fi
-  # Aurora 的 panels 步骤会重启 plasmashell，等它重新就绪再写橙子图标与壁纸
-  for _ in $(seq 1 40); do
-    if pgrep -u "$(id -u)" -x plasmashell >/dev/null 2>&1 && \
-       timeout 3 qdbus6 org.kde.plasmashell /PlasmaShell >/dev/null 2>&1; then
-      break
-    fi
-    sleep 1
-  done
-  sleep 3
+  mkdir -p "$(dirname "$AURORA_DONE")"
+  date -Is >"$AURORA_DONE"
 fi
+
+# 安装完成后重启一次 plasmashell，让磁盘上的 Aurora 面板/Dock 配置在本次登录立即生效
+systemctl --user restart plasma-plasmashell.service >/dev/null 2>&1 || true
+for _ in $(seq 1 40); do
+  if pgrep -u "$(id -u)" -x plasmashell >/dev/null 2>&1 && \
+     timeout 3 qdbus6 org.kde.plasmashell /PlasmaShell >/dev/null 2>&1; then
+    break
+  fi
+  sleep 1
+done
+sleep 4
 
 # 3. 中文输入法：fcitx5 交给 KWin Wayland 启动
 if [[ -n "$KW" ]]; then
@@ -127,6 +147,18 @@ if [[ -n "$KW" ]]; then
   "$KW" --file kscreenlockerrc --group Daemon --key LockOnResume false
   "$KW" --file kscreenlockerrc --group Daemon --key Timeout 0
   "$KW" --file powerdevilrc --group AC --key turnOffDisplayIdleTimeoutSec 0 || true
+  "$KW" --file plasma-welcomerc --group General --key LastSeenVersion "$(plasmashell --version 2>/dev/null | awk '{print $2}')"
+  "$KW" --file plasma-welcomerc --group General --key LiveEnvironment false
+  mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/autostart"
+  for wf in /etc/xdg/autostart/*welcome*.desktop; do
+    [[ -f "$wf" ]] || continue
+    cat >"${XDG_CONFIG_HOME:-$HOME/.config}/autostart/$(basename "$wf")" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Welcome Center
+Hidden=true
+DESKTOP
+  done
 fi
 if [[ -x /usr/local/bin/goldengate-perftier ]]; then
   /usr/local/bin/goldengate-perftier auto || true
