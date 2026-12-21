@@ -7,7 +7,12 @@ on:
     paths:
       - 'assets/**'
       - 'configs/**'
-      - 'scripts/**'
+      - 'scripts/fetch-aurora.sh'
+      - 'scripts/goldengate-*'
+      - 'scripts/setup-goldengate-integration.sh'
+      - 'scripts/packages.sh'
+      - 'scripts/lib.sh'
+      - 'scripts/chroot-setup.sh'
       - 'iso/**'
       - 'install.sh'
       - 'third_party/**'

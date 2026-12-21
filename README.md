@@ -62,9 +62,18 @@
   sudo -u goldengate goldengate-perftier low
   ```
 
-## 国产办公/通讯应用
+## 国产办公/通讯应用（独立离线应用包）
 
-WPS Office、微信 Linux 版、QQ Linux 版不再打入主 ISO（避免镜像臃肿与 CI 构建过慢）。主系统可独立运行；应用包与安装入口将作为独立离线包发布，按需安装，不占用基础镜像体积。
+WPS Office、微信 Linux 版、QQ Linux 版不再打入主 ISO（避免镜像臃肿与 CI 构建过慢）。它们由 `.github/workflows/build-apps.yml` 单独构建，发布到 GitHub Release **`apps-latest`**，包含三款应用及其 Arch 运行时依赖，可离线安装：
+
+```bash
+cat goldengate-apps-2.0.tar.zst.part-* > goldengate-apps-2.0.tar.zst   # 若为拆卷
+sha256sum -c SHA256SUMS
+tar --zstd -xf goldengate-apps-2.0.tar.zst
+sudo ./install-apps.sh
+```
+
+不安装应用包时，GoldenGate OS 2.0 基础系统仍可正常使用。
 
 ## 本地构建
 

@@ -1,0 +1,101 @@
+name: Build GoldenGate OS 2.0 App Pack
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [v2]
+    paths:
+      - 'scripts/build-aur.sh'
+      - 'scripts/build-app-pack.sh'
+      - '.github/workflows/build-apps.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apps-v2
+  cancel-in-progress: true
+
+jobs:
+  build-apps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: false
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build offline app pack (WPS / WeChat / QQ + deps)
+        run: |
+          set -euo pipefail
+          docker run --rm --privileged \
+            -v "$PWD:$PWD" -w "$PWD" \
+            archlinux:latest bash -lc '
+              set -euo pipefail
+              pacman -Syu --noconfirm --needed base-devel sudo file git curl libarchive xz zstd patchelf desktop-file-utils pacman-contrib
+              OUTDIR="$PWD/out-apps" bash scripts/build-app-pack.sh "$OUTDIR"
+              rm -rf /tmp/gg-app-pack /var/cache/pacman/pkg/* 2>/dev/null || true
+            '
+          ls -lh out-apps
+          sudo chown -R "$(id -u):$(id -g)" out-apps
+
+      - name: Checksums and split
+        run: |
+          set -euo pipefail
+          cd out-apps
+          PACK=$(ls ./*.tar.zst | head -n1)
+          sha256sum "$PACK" > SHA256SUMS
+          cat SHA256SUMS
+          rm -f "$PACK".part-*
+          split -b 1900M -d -a 2 "$PACK" "$PACK.part-" || true
+          if ls "$PACK".part-* >/dev/null 2>&1; then rm -f "$PACK"; fi
+          ls -lh
+
+      - name: Upload app pack artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: goldengate-apps-2.0
+          path: |
+            out-apps/*
+          retention-days: 14
+          compression-level: 0
+
+      - name: Publish GitHub Release (apps-latest)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd out-apps
+          gh release delete apps-latest --yes --cleanup-tag 2>/dev/null || true
+          NOTES=$(cat <<'NOTES_EOF'
+          **GoldenGate OS 2.0 — 独立离线应用包**
+
+          包含 WPS Office（兼容 docx/xlsx/pptx）、微信 Linux 版、QQ Linux 版及其 Arch 运行时依赖，不占用主 ISO 体积。
+
+          安装方法：下载全部文件后：
+
+          ```bash
+          cat goldengate-apps-2.0.tar.zst.part-* > goldengate-apps-2.0.tar.zst   # 若已拆卷
+          sha256sum -c SHA256SUMS
+          tar --zstd -xf goldengate-apps-2.0.tar.zst
+          sudo ./install-apps.sh
+          ```
+          NOTES_EOF
+          )
+          FILES=(SHA256SUMS)
+          for f in goldengate-apps-2.0.tar.zst*; do [[ -f "$f" ]] && FILES+=("$f"); done
+          gh release create apps-latest "${FILES[@]}" \
+            --title "GoldenGate OS 2.0 独立应用包（WPS/微信/QQ）" \
+            --notes "$NOTES" \
+            --target "$GITHUB_SHA"

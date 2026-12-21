@@ -64,6 +64,15 @@ grep -q 'setup-goldengate-integration.sh' scripts/chroot-setup.sh && ok "目标�
 grep -q '/opt/aurora' install.sh && ok "安装器复制 /opt/aurora 到目标系统" || fail "install.sh 未复制 Aurora 包"
 if grep -q 'apply-theme.sh' iso/profile/airootfs/root/customize_airootfs.sh scripts/chroot-setup.sh; then fail "v2 流程仍在调用旧 apply-theme.sh"; else ok "v2 流程已与旧主题解耦"; fi
 
+echo "== 5b. 独立应用包"
+[[ -s scripts/build-app-pack.sh ]] && ok "scripts/build-app-pack.sh 存在" || fail "缺少应用包构建脚本"
+[[ -s .github/workflows/build-apps.yml ]] && ok "build-apps.yml 存在" || fail "缺少应用包工作流"
+for pat in 'wps-office' 'linuxqq' 'wechat-universal-bwrap' 'WECHAT_ALIAS_ICON=yes' 'pactree' 'install-apps.sh'; do
+  grep -q "$pat" scripts/build-aur.sh scripts/build-app-pack.sh && ok "应用包脚本含 $pat" || fail "应用包脚本缺少 $pat"
+done
+grep -q 'apps-latest' .github/workflows/build-apps.yml && ok "应用包发布 apps-latest（不覆盖主镜像）" || fail "应用包发布标签缺失"
+if grep -q 'build-aur.sh' .github/workflows/build-iso.yml; then fail "主镜像 CI 不应调用 build-aur.sh"; else ok "主镜像 CI 与应用包构建解耦"; fi
+
 echo "== 6. 配置文件检查（XML / INI / desktop）"
 if command -v python3 >/dev/null 2>&1; then
   python3 - <<'PY' || FAIL=$((FAIL + 1))

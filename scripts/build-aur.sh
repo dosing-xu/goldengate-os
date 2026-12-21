@@ -78,5 +78,8 @@ for expect in wps-office- linuxqq- wechat-universal-bwrap-; do
 done
 
 echo "==> [4/4] 清理构建缓存"
-rm -rf "$BUILD_ROOT" /var/cache/pacman/pkg/*
+rm -rf "$BUILD_ROOT"
+if [[ "${KEEP_PACMAN_CACHE:-0}" != "1" ]]; then
+  rm -rf /var/cache/pacman/pkg/*
+fi
 echo "第三方应用打包完成：$(ls "$OUT"/*.pkg.tar.zst | wc -l) 个包 -> $OUT"
