@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "GoldenGate OS"
+            }
+        ],
+        "Category": "Application Launchers",
+        "Description": "macOS 27 风格菜单栏：访达 · 文件 · 编辑 · 显示 · 前往 · 窗口 · 帮助",
+        "Icon": "goldengate-apple",
+        "Id": "org.goldengate.menubar",
+        "License": "GPL-2.0+",
+        "Name": "GoldenGate 菜单栏",
+        "Name[en]": "GoldenGate Menu Bar",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-MainScript": "ui/main.qml"
+}

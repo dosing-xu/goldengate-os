@@ -49,12 +49,12 @@ apply_layout() {
   appearance="$(cat "$CONFIG_DIR/appearance" 2>/dev/null || echo light)"
   wallpaper="$(cat "$CONFIG_DIR/wallpaper" 2>/dev/null || true)"
 
-  # 选定存在的壁纸文件（找不到时回退到第一张）
+  # 选定存在的壁纸文件（找不到时回退到 macOS 27 液态玻璃流线壁纸）
   if [[ -z "$wallpaper" || ! -f "$SHARE/wallpapers/$wallpaper" ]]; then
     if [[ "$appearance" == "dark" ]]; then
-      wallpaper="wallpaper-03-liquid-glass-night.png"
+      wallpaper="wallpaper-06-golden-gate-dark.png"
     else
-      wallpaper="wallpaper-01-golden-gate-dawn.png"
+      wallpaper="wallpaper-05-golden-gate-light.png"
     fi
   fi
   if [[ ! -f "$SHARE/wallpapers/$wallpaper" ]]; then
@@ -68,17 +68,37 @@ apply_layout() {
     return 1
   fi
 
-  # 把变量声明拼接在 layout.js 之前一起注入（evaluateScript 没有参数通道）
+  # 关闭自动锁屏（macOS 风格桌面不弹 KDE 锁屏；用户仍可用 Super+L 手动锁屏）
+  if command -v kwriteconfig6 >/dev/null 2>&1; then
+    kwriteconfig6 --file kscreenlockerrc --group Daemon --key Autolock false 2>/dev/null || true
+    kwriteconfig6 --file kscreenlockerrc --group Daemon --key LockOnResume false 2>/dev/null || true
+    kwriteconfig6 --file kscreenlockerrc --group Daemon --key Timeout 0 2>/dev/null || true
+  fi
+
+  # 把变量声明拼接在 layout.js 之前一起注入（evaluateScript 没有参数通道）。
+  # 第一遍创建面板/控件/小组件，第二遍（GG_TUNE_ONLY=true）对已初始化的面板做最终尺寸调校。
   script="var GG_WALLPAPER = \"${wp_path}\";
 var GG_MENU_ICON = \"goldengate-apple\";
-var GG_TOPBAR_HEIGHT = 36;
-var GG_DOCK_HEIGHT = 72;
+var GG_TOPBAR_HEIGHT = 26;
+var GG_DOCK_HEIGHT = 92;
 var GG_DOCK_AUTOHIDE = false;
+var GG_TUNE_ONLY = false;
 $(cat "$SHARE/layout.js")"
 
   out="$(plasma_eval "$script")"
   rc=$?
   log "apply rc=$rc out=$(printf '%s' "$out" | tr '\n' ' ')"
+
+  # 等视图初始化完成后第二遍调校（顶栏 26px / Dock 92px 悬浮居中）
+  sleep 1
+  tune_script="var GG_TOPBAR_HEIGHT = 26;
+var GG_DOCK_HEIGHT = 92;
+var GG_DOCK_AUTOHIDE = false;
+var GG_TUNE_ONLY = true;
+$(cat "$SHARE/layout.js")"
+  tune_out="$(plasma_eval "$tune_script")"
+  log "tune out=$(printf '%s' "$tune_out" | tr '\n' ' ')"
+  printf '%s\n%s' "$out" "$tune_out" >/dev/null
 
   if [[ $rc -eq 0 ]] && printf '%s' "$out" | grep -q '\[goldengate\] layout done'; then
     return 0

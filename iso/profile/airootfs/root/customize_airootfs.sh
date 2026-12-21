@@ -38,9 +38,9 @@ bash "$SRC/scripts/apply-theme.sh" \
 # ---- XDG 用户目录（桌面/下载/文档…）----
 runuser -u goldengate -- env HOME=/home/goldengate xdg-user-dirs-update >/dev/null 2>&1 || true
 
-# ---- 桌面上的安装器图标 ----
-mkdir -p /home/goldengate/Desktop
-cat > /home/goldengate/Desktop/goldengate-install.desktop <<'DESKTOP'
+# ---- 安装器入口：放到应用菜单（保持 macOS 风格的空桌面，桌面只留小组件与 Dock）----
+mkdir -p /usr/share/applications
+cat > /usr/share/applications/goldengate-install-live.desktop <<'DESKTOP'
 [Desktop Entry]
 Type=Application
 Name=安装 GoldenGate OS
@@ -51,8 +51,8 @@ Icon=drive-harddisk
 Terminal=false
 Categories=System;Installer;
 DESKTOP
-chmod 755 /home/goldengate/Desktop/goldengate-install.desktop
-chown -R goldengate:goldengate /home/goldengate/Desktop
+chmod 644 /usr/share/applications/goldengate-install-live.desktop
+rm -f /home/goldengate/Desktop/goldengate-install.desktop
 
 # ---- 清理构建缓存，减小 ISO 体积 ----
 rm -rf /var/cache/pacman/pkg/*

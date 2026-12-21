@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "GoldenGate OS"
+            }
+        ],
+        "Category": "Date and Time",
+        "Description": "macOS 27 风格桌面小组件：日历、天气、照片卡片",
+        "Icon": "goldengate-apple",
+        "Id": "org.goldengate.widgets",
+        "License": "GPL-2.0+",
+        "Name": "GoldenGate 桌面小组件",
+        "Name[en]": "GoldenGate Desktop Widgets",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-MainScript": "ui/main.qml"
+}

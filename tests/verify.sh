@@ -24,8 +24,18 @@ fi
 
 echo "== 3. 资源完整性"
 for w in wallpaper-01-golden-gate-dawn.png wallpaper-02-liquid-glass-flow.png \
-         wallpaper-03-liquid-glass-night.png wallpaper-04-golden-gate-night.png; do
+         wallpaper-03-liquid-glass-night.png wallpaper-04-golden-gate-night.png \
+         wallpaper-05-golden-gate-light.png wallpaper-06-golden-gate-dark.png \
+         wallpaper-07-golden-gate-bridge.png; do
   [[ -s "assets/wallpapers/$w" ]] && ok "assets/wallpapers/$w" || fail "缺少壁纸 $w"
+done
+[[ -s assets/photos/widget-flowers.png ]] && ok "assets/photos/widget-flowers.png" || fail "缺少小组件照片素材"
+for pm in org.goldengate.menubar org.goldengate.status org.goldengate.widgets; do
+  [[ -s "assets/plasmoids/$pm/metadata.json" && -s "assets/plasmoids/$pm/contents/ui/main.qml" ]] \
+    && ok "plasmoid $pm" || fail "缺少 plasmoid $pm"
+done
+for pat in 'org.goldengate.menubar' 'org.goldengate.status' 'org.goldengate.widgets' 'GG_TUNE_ONLY' 'wallpaper-06-golden-gate-dark'; do
+  grep -q "$pat" scripts/layout.js && ok "layout.js 含 $pat" || fail "layout.js 缺少 $pat"
 done
 [[ -s assets/icons/apple.svg ]] && ok "assets/icons/apple.svg" || fail "缺少 apple.svg"
 [[ -s assets/icons/avatar.png ]] && ok "assets/icons/avatar.png" || fail "缺少 avatar.png"
@@ -66,7 +76,7 @@ done
 [[ ! -e iso/profile/airootfs/etc/systemd/system/getty@tty1.service.d/autologin.conf ]] && ok "已移除 tty1 root 自动登录（避免与 SDDM 争抢）" || fail "tty1 自动登录仍存在"
 
 echo "== 5b. 性能与易用性配置"
-for pat in 'zram-generator.conf' 'vm.swappiness' 'LatencyPolicy Low' 'Indexing-Enabled false' 'VirtualKeyboardEnabled true' 'InputMethod "$vk_desktop"' 'Hidden=true' 'VirtualKeyboardLoader' '90-goldengate-vm-kwin' 'KWIN_DRM_USE_MODIFIERS=0' 'KWIN_DRM_NO_DIRECT_SCANOUT=1' 'KWIN_DRM_DISABLE_TRIPLE_BUFFERING=1' 'notify-send'; do
+for pat in 'zram-generator.conf' 'vm.swappiness' 'LatencyPolicy Low' 'Indexing-Enabled false' 'VirtualKeyboardEnabled true' 'InputMethod "$vk_desktop"' 'Hidden=true' 'VirtualKeyboardLoader' '90-goldengate-vm-kwin' 'KWIN_DRM_USE_MODIFIERS=0' 'KWIN_DRM_NO_DIRECT_SCANOUT=1' 'KWIN_DRM_DISABLE_TRIPLE_BUFFERING=1' 'notify-send' 'plasmoids"/org.goldengate' 'kscreenlockerrc' 'GG_TUNE_ONLY=true'; do
   grep -q "$pat" scripts/apply-theme.sh scripts/goldengate-layout && ok "已包含: $pat" || fail "缺少: $pat"
 done
 for pkg in zram-generator spectacle xdg-desktop-portal-kde plasma-systemmonitor haruna fastfetch firefox-i18n-zh-cn kde-gtk-config libnotify; do

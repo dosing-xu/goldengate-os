@@ -115,9 +115,9 @@ if [[ -z "$APPEARANCE" ]]; then
   fi
 fi
 if [[ "$APPEARANCE" == "dark" ]]; then
-  DEFAULT_WALLPAPER="wallpaper-03-liquid-glass-night.png"
+  DEFAULT_WALLPAPER="wallpaper-06-golden-gate-dark.png"
 else
-  DEFAULT_WALLPAPER="wallpaper-01-golden-gate-dawn.png"
+  DEFAULT_WALLPAPER="wallpaper-05-golden-gate-light.png"
 fi
 WALLPAPER="${WALLPAPER:-$DEFAULT_WALLPAPER}"
 
@@ -151,12 +151,17 @@ install_payload_root() {
   src_icons="$(resolve_asset assets/icons)" || gg_die "找不到图标资源 assets/icons"
   src_layout="$(resolve_asset scripts/layout.js)" || gg_die "找不到 scripts/layout.js"
   src_scripts="$(resolve_asset scripts)" || gg_die "找不到 scripts 目录"
+  src_plasmoids="$(resolve_asset assets/plasmoids)" || gg_die "找不到 assets/plasmoids"
+  src_photos="$(resolve_asset assets/photos)" || gg_die "找不到 assets/photos"
 
   gg_step "安装系统级资源 → $SHARE"
-  mkdir -p "$SHARE/wallpapers" "$SHARE/icons" "$SHARE/scripts" "$SHARE/configs"
+  mkdir -p "$SHARE/wallpapers" "$SHARE/icons" "$SHARE/scripts" "$SHARE/configs" "$SHARE/plasmoids" "$SHARE/photos"
   cp -f "$src_wp"/*.png "$SHARE/wallpapers/"
   cp -f "$src_icons"/* "$SHARE/icons/"
   cp -f "$src_scripts"/* "$SHARE/scripts/"
+  rm -rf "$SHARE/plasmoids"/org.goldengate.*
+  cp -r "$src_plasmoids"/org.goldengate.* "$SHARE/plasmoids/"
+  cp -f "$src_photos"/*.png "$SHARE/photos/"
   chmod 755 "$SHARE/scripts/"*.sh "$SHARE/scripts/goldengate-layout" "$SHARE/scripts/goldengate-appearance" 2>/dev/null || true
   cp -f "$src_layout" "$SHARE/layout.js"
   if src_cfg="$(resolve_asset configs)"; then cp -f "$src_cfg"/* "$SHARE/configs/" 2>/dev/null || true; fi
@@ -170,6 +175,8 @@ install_payload_root() {
   # 系统级壁纸目录（Plasma 壁纸选择器、SDDM 背景使用）
   mkdir -p /usr/share/wallpapers/GoldenGate
   cp -f "$SHARE/wallpapers/"*.png /usr/share/wallpapers/GoldenGate/
+  # 桌面小组件照片卡片（圆角透明 PNG，供 org.goldengate.widgets 引用）
+  cp -f "$SHARE/photos/"*.png /usr/share/wallpapers/GoldenGate/
 
   # 菜单栏 Apple 菜单图标（hicolor 供所有图标主题继承）
   mkdir -p /usr/share/icons/hicolor/scalable/apps
@@ -231,8 +238,8 @@ install_sddm_root() {
   # 在 chroot（无显示环境）里 plasmashell -v 可能探测不到版本，因此先尝试上游脚本，缺失时手动按 6.2 主题安装。
   (cd "$sddm_src" && QT_QPA_PLATFORM=offscreen bash ./install.sh </dev/null >/dev/null 2>&1) || true
 
-  local dark_bg="/usr/share/wallpapers/GoldenGate/wallpaper-03-liquid-glass-night.png"
-  local light_bg="/usr/share/wallpapers/GoldenGate/wallpaper-01-golden-gate-dawn.png"
+  local dark_bg="/usr/share/wallpapers/GoldenGate/wallpaper-06-golden-gate-dark.png"
+  local light_bg="/usr/share/wallpapers/GoldenGate/wallpaper-05-golden-gate-light.png"
   local pair name bg sver
   for pair in "WhiteSur-dark:$dark_bg" "WhiteSur-light:$light_bg"; do
     name="${pair%%:*}"; bg="${pair#*:}"
@@ -384,9 +391,23 @@ write_user_configs() {
   local kw=(gg_kwrite "$TARGET_USER" "$TARGET_HOME")
   local cfg="$TARGET_HOME/.config"
   mkdir -p "$cfg/goldengate" "$cfg/autostart" "$cfg/Kvantum" "$cfg/fontconfig" \
-           "$cfg/plasma-workspace/env" "$TARGET_HOME/.local/share/applications"
+           "$cfg/plasma-workspace/env" "$TARGET_HOME/.local/share/applications" \
+           "$TARGET_HOME/.local/share/plasma/plasmoids"
 
   gg_step "写入 KDE 外观配置（外观: $APPEARANCE）"
+
+  # ---- GoldenGate 自定义 plasmoid（菜单栏 / 状态栏 / 桌面小组件）----
+  if [[ -d "$SHARE/plasmoids" ]]; then
+    rm -rf "$TARGET_HOME/.local/share/plasma/plasmoids"/org.goldengate.*
+    cp -r "$SHARE/plasmoids"/org.goldengate.* "$TARGET_HOME/.local/share/plasma/plasmoids/"
+    [[ "$(id -u)" -eq 0 ]] && chown -R "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/.local/share/plasma/plasmoids"
+    gg_ok "已安装 GoldenGate 桌面外壳 plasmoid（菜单栏/状态栏/小组件）"
+  fi
+
+  # ---- 关闭 KDE 空闲自动锁屏（保持 macOS 桌面观感；Super+L 仍可手动锁屏）----
+  "${kw[@]}" --file kscreenlockerrc --group Daemon --key Autolock false
+  "${kw[@]}" --file kscreenlockerrc --group Daemon --key LockOnResume false
+  "${kw[@]}" --file kscreenlockerrc --group Daemon --key Timeout 0
 
   # ---- 全局主题（颜色 / 图标 / 指针 /  plasma 主题 / 窗口装饰 / 启动画面）----
   if command -v plasma-apply-lookandfeel >/dev/null 2>&1; then

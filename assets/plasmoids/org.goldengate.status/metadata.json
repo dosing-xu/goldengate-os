@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "GoldenGate OS"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "macOS 27 风格状态栏：无线局域网、电池、聚焦搜索、控制中心与日期时间",
+        "Icon": "goldengate-apple",
+        "Id": "org.goldengate.status",
+        "License": "GPL-2.0+",
+        "Name": "GoldenGate 状态栏",
+        "Name[en]": "GoldenGate Status Bar",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-MainScript": "ui/main.qml"
+}
