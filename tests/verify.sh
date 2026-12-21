@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GoldenGate OS — 静态自检（本地 / CI 均可运行，不修改系统）
+# GoldenGate OS 2.0 — 静态自检（本地 / CI 均可运行，不修改系统）
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 1
@@ -15,35 +15,56 @@ while IFS= read -r -d '' f; do
 done < <(find . -path ./.git -prune -o -path ./out -prune -o -path './iso/profile/airootfs/opt' -prune -o -type f -print0)
 rm -f /tmp/gg_syntax_err
 
-echo "== 2. 布局脚本 JS 语法检查"
-if command -v node >/dev/null 2>&1; then
-  if node --check scripts/layout.js; then ok "scripts/layout.js"; else fail "scripts/layout.js 语法错误"; fi
-else
-  echo "  [SKIP] 未安装 node"
-fi
-
-echo "== 3. 资源完整性"
+echo "== 2. 必需素材与许可"
 for w in wallpaper-01-golden-gate-dawn.png wallpaper-02-liquid-glass-flow.png \
          wallpaper-03-liquid-glass-night.png wallpaper-04-golden-gate-night.png \
          wallpaper-05-golden-gate-light.png wallpaper-06-golden-gate-dark.png \
          wallpaper-07-golden-gate-bridge.png; do
   [[ -s "assets/wallpapers/$w" ]] && ok "assets/wallpapers/$w" || fail "缺少壁纸 $w"
 done
-[[ -s assets/photos/widget-flowers.png ]] && ok "assets/photos/widget-flowers.png" || fail "缺少小组件照片素材"
-for pm in org.goldengate.menubar org.goldengate.status org.goldengate.widgets; do
-  [[ -s "assets/plasmoids/$pm/metadata.json" && -s "assets/plasmoids/$pm/contents/ui/main.qml" ]] \
-    && ok "plasmoid $pm" || fail "缺少 plasmoid $pm"
-done
-for pat in 'org.goldengate.menubar' 'org.goldengate.status' 'org.goldengate.widgets' 'GG_TUNE_ONLY' 'wallpaper-06-golden-gate-dark'; do
-  grep -q "$pat" scripts/layout.js && ok "layout.js 含 $pat" || fail "layout.js 缺少 $pat"
-done
-[[ -s assets/icons/orange.svg ]] && ok "assets/icons/orange.svg（原创橙子 Logo）" || fail "缺少 orange.svg"
-[[ -s assets/icons/avatar.png ]] && ok "assets/icons/avatar.png" || fail "缺少 avatar.png"
-grep -q '#FFA223' assets/icons/orange.svg && ok "orange.svg 为橙色渐变橙子" || fail "orange.svg 颜色不正确"
+[[ -s assets/icons/orange.svg ]] && ok "assets/icons/orange.svg（橙子 Logo）" || fail "缺少 orange.svg"
+grep -q '#FFA223' assets/icons/orange.svg && ok "orange.svg 为橙色橙子" || fail "orange.svg 颜色不正确"
 [[ ! -e assets/icons/apple.svg ]] && ok "已移除苹果 Logo 素材" || fail "apple.svg 仍存在"
-grep -q 'splash/images/logo.svg' scripts/apply-theme.sh && ok "开机动画 Logo 替换为橙子" || fail "缺少开机动画 Logo 替换逻辑"
+[[ -s assets/icons/avatar.png ]] && ok "assets/icons/avatar.png" || fail "缺少 avatar.png"
+for f in third_party/aurora/NOTICE.md third_party/aurora/LICENSE third_party/aurora/UPSTREAM.md; do
+  [[ -s "$f" ]] && ok "$f" || fail "缺少 Aurora 归属文件 $f"
+done
+grep -q 'based on Aurora by xt0n1' third_party/aurora/UPSTREAM.md && ok "UPSTREAM.md 声明 based on Aurora by xt0n1" || fail "UPSTREAM.md 缺少归属声明"
 
-echo "== 4. 配置文件检查（XML / INI / desktop）"
+echo "== 3. v2 核心脚本"
+for f in scripts/fetch-aurora.sh scripts/goldengate-provision scripts/goldengate-perftier scripts/setup-goldengate-integration.sh; do
+  [[ -s "$f" && -x "$f" || "$f" == scripts/fetch-aurora.sh && -s "$f" ]] && ok "$f" || fail "缺少或不可执行: $f"
+done
+for pat in '1.5.2-1' '6011d7843ddc749c7aea60398c0b3daacd38b7c9afa1584260bfb3b471270f64' 'UPSTREAM.md'; do
+  grep -q "$pat" scripts/fetch-aurora.sh && ok "fetch-aurora.sh 含 $pat" || fail "fetch-aurora.sh 缺少 $pat"
+done
+for pat in 'goldengate-orange' 'install.sh" --yes' 'goldengate-perftier auto' 'provisioned' 'fcitx5'; do
+  grep -q "$pat" scripts/goldengate-provision && ok "goldengate-provision 含 $pat" || fail "goldengate-provision 缺少 $pat"
+done
+for pat in 'auto|full|balanced|low|status' 'lspci' 'LatencyPolicy' 'AnimationDurationFactor' 'baloofilerc' 'Indexing-Enabled'; do
+  grep -Eq "$pat" scripts/goldengate-perftier && ok "goldengate-perftier 含 $pat" || fail "goldengate-perftier 缺少 $pat"
+done
+grep -q 'aurora-theme.pkg.tar.zst' scripts/setup-goldengate-integration.sh && ok "集成脚本安装 aurora-theme 本地包" || fail "集成脚本未安装 aurora-theme"
+grep -q '90-goldengate-vm-kwin' scripts/setup-goldengate-integration.sh && ok "仅虚拟机注入 KWin 兼容参数" || fail "缺少虚拟机 KWin 兼容生成器"
+grep -q 'sed -i.*CheckSpace' scripts/setup-goldengate-integration.sh && ok "Aurora 包安装跳过全盘剩余空间检查" || fail "缺少 CheckSpace 兼容处理"
+
+echo "== 4. v2 主镜像不再合并大型国产应用"
+for pkg in wps-office linuxqq wechat-universal-bwrap wechat-bin; do
+  if grep -Ev '^\s*#' scripts/packages.sh | grep -q "^${pkg}$"; then fail "主镜像清单仍含 $pkg"; else ok "主镜像清单不含 $pkg"; fi
+done
+if grep -q 'build-aur.sh' .github/workflows/build-iso.yml; then fail "v2 CI 仍在构建大应用包"; else ok "v2 CI 不构建大应用包"; fi
+grep -q 'branches: \[v2\]' .github/workflows/build-iso.yml && ok "v2 CI 仅在 v2 分支触发" || fail "v2 CI 触发分支不正确"
+grep -q 'v2-latest' .github/workflows/build-iso.yml && ok "v2 CI 发布 v2-latest（不覆盖旧版 iso-latest）" || fail "缺少 v2-latest 发布"
+if grep -q 'gh release delete iso-latest' .github/workflows/build-iso.yml; then fail "v2 CI 会覆盖旧版 iso-latest"; else ok "旧版 iso-latest 不会被覆盖"; fi
+
+echo "== 5. Live ISO 与安装器接入 v2"
+grep -q 'setup-goldengate-integration.sh' iso/profile/airootfs/root/customize_airootfs.sh && ok "Live 构建期调用 v2 集成脚本" || fail "Live 未调用 v2 集成脚本"
+grep -q 'fetch-aurora.sh' iso/build.sh && ok "iso/build.sh 下载固定 Aurora 包" || fail "iso/build.sh 未调用 fetch-aurora.sh"
+grep -q 'setup-goldengate-integration.sh' scripts/chroot-setup.sh && ok "目标系统 chroot 安装 v2 集成" || fail "chroot-setup.sh 未接入 v2 集成"
+grep -q '/opt/aurora' install.sh && ok "安装器复制 /opt/aurora 到目标系统" || fail "install.sh 未复制 Aurora 包"
+if grep -q 'apply-theme.sh' iso/profile/airootfs/root/customize_airootfs.sh scripts/chroot-setup.sh; then fail "v2 流程仍在调用旧 apply-theme.sh"; else ok "v2 流程已与旧主题解耦"; fi
+
+echo "== 6. 配置文件检查（XML / INI / desktop）"
 if command -v python3 >/dev/null 2>&1; then
   python3 - <<'PY' || FAIL=$((FAIL + 1))
 import sys, glob, configparser, xml.etree.ElementTree as ET
@@ -66,52 +87,25 @@ else
   echo "  [SKIP] 未安装 python3"
 fi
 
-echo "== 5. archiso profile 关键项"
+echo "== 7. archiso profile 关键项"
 for key in 'iso_name=' 'iso_label=' 'bootmodes=' 'pacman_conf=' 'airootfs_image_type=' 'file_permissions='; do
   grep -q "$key" iso/profile/profiledef.sh && ok "profiledef.sh 含 $key" || fail "profiledef.sh 缺少 $key"
 done
 [[ -s iso/profile/packages.x86_64 ]] && ok "packages.x86_64 存在（$(wc -l < iso/profile/packages.x86_64) 行）" || fail "packages.x86_64 为空"
 [[ -s iso/profile/airootfs/root/customize_airootfs.sh ]] && ok "customize_airootfs.sh 存在" || fail "缺少 customize_airootfs.sh"
 [[ -L iso/profile/airootfs/etc/systemd/system/display-manager.service ]] && ok "display-manager.service → sddm" || fail "缺少 display-manager.service 软链"
-[[ -L iso/profile/airootfs/etc/systemd/system/multi-user.target.wants/NetworkManager.service ]] && ok "NetworkManager.service 已启用" || fail "缺少 NetworkManager.service 软链"
 [[ -f iso/profile/airootfs/etc/sddm.conf.d/10-goldengate-live.conf ]] && ok "SDDM 自动登录配置存在" || fail "缺少 SDDM 自动登录配置"
-[[ ! -e iso/profile/airootfs/etc/systemd/system/getty@tty1.service.d/autologin.conf ]] && ok "已移除 tty1 root 自动登录（避免与 SDDM 争抢）" || fail "tty1 自动登录仍存在"
+grep -q 'Current=breeze' iso/profile/airootfs/etc/sddm.conf.d/10-goldengate-live.conf && ok "SDDM 主题指向存在的 breeze" || fail "SDDM 主题未修正"
+[[ ! -e iso/profile/airootfs/etc/systemd/system/getty@tty1.service.d/autologin.conf ]] && ok "已移除 tty1 root 自动登录" || fail "tty1 自动登录仍存在"
 
-echo "== 5b. 性能与易用性配置"
-for pat in 'zram-generator.conf' 'vm.swappiness' 'LatencyPolicy Low' 'Indexing-Enabled false' 'VirtualKeyboardEnabled true' 'InputMethod "$vk_desktop"' 'Hidden=true' 'VirtualKeyboardLoader' '90-goldengate-vm-kwin' 'KWIN_DRM_USE_MODIFIERS=0' 'KWIN_DRM_NO_DIRECT_SCANOUT=1' 'KWIN_DRM_DISABLE_TRIPLE_BUFFERING=1' 'notify-send' 'plasmoids"/org.goldengate' 'kscreenlockerrc' 'GG_TUNE_ONLY=true' 'cursors_scalable'; do
-  grep -q "$pat" scripts/apply-theme.sh scripts/goldengate-layout && ok "已包含: $pat" || fail "缺少: $pat"
-done
-for pkg in zram-generator spectacle xdg-desktop-portal-kde plasma-systemmonitor haruna fastfetch firefox-i18n-zh-cn kde-gtk-config libnotify; do
+echo "== 8. 软件包清单关键项"
+for pkg in plasma-meta sddm firefox fcitx5 fcitx5-chinese-addons fcitx5-configtool fcitx5-gtk fcitx5-qt ksshaskpass zram-generator; do
   pkgs="$( source scripts/packages.sh; gg_package_list live; gg_package_list target )"
   grep -qx "$pkg" <<<"$pkgs" && ok "软件包: $pkg" || fail "软件包缺失: $pkg"
 done
-# zram 配置模板需在 root 阶段写入，保证 Live 与安装到硬盘的系统同时生效
-grep -q 'cat >/etc/systemd/zram-generator.conf' scripts/apply-theme.sh && ok "zram-generator.conf 由 root 阶段写入" || fail "缺少 zram-generator.conf 写入"
-
-echo "== 5c. 第三方中文应用（WPS Office / 微信 / QQ）"
-[[ -s scripts/build-aur.sh ]] && ok "scripts/build-aur.sh 存在" || fail "缺少 scripts/build-aur.sh"
-for pat in 'wps-office' 'linuxqq' 'wechat-universal-bwrap' 'WECHAT_ALIAS_ICON=yes' 'makepkg'; do
-  grep -q "$pat" scripts/build-aur.sh && ok "build-aur.sh 含 $pat" || fail "build-aur.sh 缺少 $pat"
-done
-grep -q 'Build third-party apps' .github/workflows/build-iso.yml && ok "CI 已接入第三方应用构建" || fail "CI 未接入第三方应用构建"
-grep -q 'aurpkgs' iso/profile/airootfs/root/customize_airootfs.sh && ok "Live 构建期安装第三方应用" || fail "Live 未安装第三方应用"
-grep -q 'aurpkgs' scripts/chroot-setup.sh && grep -q 'aurpkgs' install.sh && ok "安装到硬盘时同步安装第三方应用" || fail "目标系统未接入第三方应用"
-for pat in 'wps-office-wps.desktop' 'wps-office-et.desktop' 'wps-office-wpp.desktop'; do
-  grep -q "$pat" scripts/layout.js iso/profile/airootfs/root/customize_airootfs.sh scripts/chroot-setup.sh && ok "Dock/默认关联含 $pat" || fail "缺少 $pat"
-done
-for pat in 'wechat-universal.desktop' 'qq.desktop'; do
-  grep -q "$pat" scripts/layout.js && ok "Dock 含 $pat" || fail "Dock 缺少 $pat"
-done
-for pkg in fontconfig xorg-mkfontscale bubblewrap flatpak-xdg-utils pipewire-jack openslide gjs libayatana-appindicator; do
-  pkgs="$( source scripts/packages.sh; gg_package_list live; gg_package_list target )"
-  grep -qx "$pkg" <<<"$pkgs" && ok "第三方应用依赖: $pkg" || fail "第三方应用依赖缺失: $pkg"
-done
-
-echo "== 6. 测试辅助桩可用"
-[[ -x tests/stub-kwriteconfig6 ]] && ok "tests/stub-kwriteconfig6 可执行" || fail "测试桩不可执行"
 
 if [[ -n "${GITHUB_ACTIONS:-}" ]] && command -v yamllint >/dev/null 2>&1; then
-  echo "== 7. YAML 检查"
+  echo "== 9. YAML 检查"
   yamllint -d relaxed .github/workflows/build-iso.yml && ok "build-iso.yml" || fail "build-iso.yml"
 fi
 

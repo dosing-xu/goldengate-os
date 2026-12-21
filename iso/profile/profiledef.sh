@@ -3,10 +3,10 @@
 # shellcheck disable=SC2034
 
 iso_name="goldengate-os"
-iso_label="GGOS_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"
+iso_label="GGOS2_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"
 iso_publisher="GoldenGate OS (Arch Linux) <https://github.com/dosing-xu/goldengate-os>"
-iso_application="GoldenGate OS 27 — macOS 27 Golden Gate 风格 Arch Linux 桌面（Live + 安装器）"
-iso_version="27.$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y.%m.%d)"
+iso_application="GoldenGate OS 2.0 — Arch Linux + KDE + Aurora 仿 macOS 桌面（Live + 安装器）"
+iso_version="2.0.$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y.%m.%d)"
 install_dir="arch"
 bootmodes=('bios.syslinux'
            'uefi.systemd-boot')
@@ -34,4 +34,8 @@ file_permissions=(
   ["/opt/goldengate/src/scripts/fetch-upstream.sh"]="0:0:755"
   ["/opt/goldengate/src/scripts/goldengate-layout"]="0:0:755"
   ["/opt/goldengate/src/scripts/goldengate-appearance"]="0:0:755"
+  ["/opt/goldengate/src/scripts/goldengate-provision"]="0:0:755"
+  ["/opt/goldengate/src/scripts/goldengate-perftier"]="0:0:755"
+  ["/opt/goldengate/src/scripts/setup-goldengate-integration.sh"]="0:0:755"
+  ["/opt/goldengate/src/scripts/fetch-aurora.sh"]="0:0:755"
 )

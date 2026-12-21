@@ -1,139 +1,106 @@
-# GoldenGate OS 27
+# GoldenGate OS 2.0
 
-基于 **Arch Linux + KDE Plasma 6（Wayland）** 打造、1:1 复刻 **macOS 27 “Golden Gate”** 液态玻璃（Liquid Glass）桌面的可启动发行版与一键安装器。
+基于 **Arch Linux + KDE Plasma 6 (Wayland) + Aurora 桌面层** 的中文仿 macOS 桌面系统。目标：开箱即用、4K 流畅、像素级还原 macOS 桌面观感，同时用**金门橙子**替代苹果 Logo。
 
-- 🖥️ **开箱即用的 Live ISO**：U 盘启动 → 自动登录 → 直接进入 macOS 27 风格桌面
-- 💿 **内置安装器**：双击桌面「安装 GoldenGate OS」→ 把整套系统装到硬盘（UEFI / Legacy BIOS 均可）
-- 🎨 **完整主题栈**：WhiteSur Liquid（Plasma 主题 / 颜色 / Aurorae 窗口装饰 / Kvantum 液态玻璃 / SDDM 登录界面）+ MacTahoe 图标与指针 + Inter 字体 + KWin 模糊
-- 🍊 **macOS 27 Golden Gate 桌面外壳**：原创橙子启动器 Logo + 仿访达菜单栏（访达/文件/编辑/显示/前往/窗口/帮助）+ 状态栏（Wi-Fi/电池/聚焦搜索/控制中心/中文日期时间）+ 92px 悬浮居中 Dock（14 个应用 + 废纸篓）+ 桌面左上角日历/天气/照片小组件，首次登录自动生成
-- 🌗 **深浅外观一键切换**：`goldengate-appearance dark|light|toggle`
-- ⚡ **流畅优先**：`zram-generator`（zstd 内存压缩交换，4GB 内存 / Live 模式也不卡）+ KWin 合成器低延迟策略 + 关闭 Baloo 后台文件索引 + GTK 应用跟随主题（`kde-gtk-config`）
-- 🧰 **开箱即用的国产办公/通讯套件**：内置 **WPS Office**（文字/表格/演示/PDF，原生兼容 docx/xlsx/pptx，默认打开 Office 文档）、**微信 Linux 版**、**QQ Linux 版**（均为腾讯/金山官方 Linux 原生客户端，已固定进 Dock；微软 Office 无 Linux 原生版，WPS 是更稳妥的替代）
-- 🧰 **日常好用**：Spectacle 截图、系统监视器、Haruna 视频播放器、fastfetch、Firefox 中文语言包；fcitx5 交给 KWin 作为 Wayland 输入法（原生 Wayland 应用可输中文，不再弹“Wayland 诊断”）；首次进入桌面会弹出快捷键提示
-- 🔍 **Spotlight**：`Super(Command) + Space` 呼出 KRunner；`Super + W` 打开调度中心（概览）
-- 🇨🇳 **中文环境**：zh_CN.UTF-8、Noto CJK 字体、fcitx5 拼音（`Ctrl + Space` 切换）
-- 🧩 **全部来自 Arch 官方仓库**，无需 AUR，无需自行编译
+> **based on Aurora by xt0n1 (https://github.com/xt0n1-t3ch)**  
+> Aurora 采用 GPL-3.0 + NOTICE 额外归属条款；本项目的修改版已保留原始 `LICENSE`、`NOTICE.md` 并在 `third_party/aurora/UPSTREAM.md` 中声明来源。详见 `third_party/aurora/`。
 
-> 适用平台：x86_64。建议 4 GB+ 内存、30 GB+ 磁盘。
+## 2.0 相对旧版的变化
 
----
-
-## 一、下载 ISO
-
-最新构建发布在仓库的 **Releases → `iso-latest`**：
-
-- 由于 GitHub Release 单文件限制 2 GB，ISO 被拆分为若干 `goldengate-os-*.iso.part-00`、`part-01` … 分卷
-- 把**所有分卷 + `SHA256SUMS`** 下载到同一目录后合并并校验：
-
-```bash
-cat goldengate-os-*.iso.part-* > goldengate-os.iso
-sha256sum -c SHA256SUMS
-```
-
-- 写入 U 盘（任选其一）：
-  - Linux：`sudo dd if=goldengate-os.iso of=/dev/sdX bs=4M status=progress oflag=sync`
-  - Windows：用 [Rufus](https://rufus.ie)（DD 模式）或 [balenaEtcher](https://etcher.balena.io)
-- 虚拟机：VirtualBox / VMware / QEMU 直接挂载 ISO 即可（建议启用 3D 加速；显存 ≥ 128 MB）
-
-## 二、启动与体验（Live 模式）
-
-1. 从 U 盘 / ISO 启动，选择 **GoldenGate OS**，几秒后自动进入桌面（无需密码）。
-2. Live 账号：用户 `goldengate`，密码 `goldengate`（Live 下 `sudo` 免密）。
-3. 联网即用：NetworkManager 自动连接有线网络，无线可在右上角托盘里选择 Wi-Fi；Firefox 默认主页可直达网络。
-
-## 三、安装到硬盘
-
-桌面双击 **「安装 GoldenGate OS」**（或在终端执行 `sudo /usr/local/bin/goldengate-install-live`）：
-
-- 单块硬盘：自动识别并直接安装，全程无需选择
-- 多块硬盘：列出磁盘后输入序号即可
-- 高级选项：`sudo goldengate-install-live --disk /dev/nvme0n1 --appearance dark --password 你的密码`
-
-安装内容：
-
-| 项目 | 默认值 |
-|---|---|
-| 用户 / 密码 | `goldengate` / `goldengate`（安装后请 `passwd` 修改） |
-| 登录界面 | SDDM（WhiteSur Liquid 主题） |
-| 启动方式 | UEFI：GPT + 1G ESP + systemd-boot；BIOS：GPT + 8M BIOS boot + GRUB |
-| 根分区 | ext4（卷标 `GOLDENGATE`），另建 4G `/swapfile`（`--swap-size 0` 可关闭） |
-| 时区 / 语言 | Asia/Shanghai / zh_CN.UTF-8 |
-| 预装应用 | **WPS Office（文字/表格/演示/PDF）**、**微信 Linux 版**、**QQ Linux 版**、Firefox（含中文语言包）、Dolphin、Konsole、Kate、Ark、Gwenview、Okular、KCalc、Haruna 视频、Spectacle 截图、系统监视器、fastfetch、系统设置、Discover 等 |
-
-安装完成后 `reboot` 并拔出安装介质即可。
-
-## 四、日常使用与个性化
-
-```bash
-goldengate-appearance dark      # 切换到深色液态玻璃（午夜玻璃壁纸）
-goldengate-appearance light     # 切换到浅色液态玻璃（金门晨曦壁纸）
-goldengate-appearance toggle    # 在深浅之间切换
-goldengate-layout --apply       # 重新生成 顶栏菜单 + 悬浮 Dock（布局乱了时用）
-goldengate-layout --status      # 查看当前外观 / 壁纸 / 布局状态与日志位置
-```
-
-- 应用菜单（点左上角  → 或按 `Super`）里也有 **「重新应用 macOS 27 桌面布局」**、**「切换到深色/浅色外观」**。
-- 壁纸共 4 张：`/usr/share/wallpapers/GoldenGate/`
-  - `wallpaper-01-golden-gate-dawn.png`（浅色默认 · 金门晨曦）
-  - `wallpaper-02-liquid-glass-flow.png`（液态流光）
-  - `wallpaper-03-liquid-glass-night.png`（深色默认 · 夜幕玻璃）
-  - `wallpaper-04-golden-gate-night.png`（夜色金门）
-- 更换壁纸：右键桌面 → 配置桌面 → 选择 `/usr/share/wallpapers/GoldenGate/` 下任一图片（深浅外观切换时会恢复对应默认壁纸）。
-- 液态玻璃强度：系统设置 → 桌面与壁纸/窗口装饰/工作区行为 → 桌面特效 → 模糊（KWin Blur 已预设 强度 16 / 噪声 4 / 饱和 150）。
-- 快捷键：`Super+Space` 聚焦搜索（KRunner）、`Super+W` 调度中心、`Super` 打开 Apple 启动器、`Ctrl+Space` fcitx5 中英文切换、`PrintScreen` 截图（其余为 KDE Plasma 默认快捷键）。
-- 流畅度调优（已默认启用）：`/etc/systemd/zram-generator.conf` 创建 zstd 压缩的 zram 交换分区（最多 8GB，优先于磁盘 swap）；`/etc/sysctl.d/99-goldengate-zram.conf` 配套内核参数；KWin `LatencyPolicy=Low`；Baloo 文件索引关闭。如需恢复索引：系统设置 → 搜索 → 关闭/开启文件索引。
-
-## 五、仓库结构
-
-```
-.
-├── install.sh                 # 安装器：全新安装到硬盘（--dry-run 预演 / --theme-only 仅换肤）
-├── scripts/
-│   ├── lib.sh                 # 日志、切用户执行、kwriteconfig6 封装
-│   ├── packages.sh            # 软件包清单（live / target、UEFI/BIOS、intel/amd 微码）
-│   ├── fetch-upstream.sh      # 按固定提交下载上游主题源码（可复现）
-│   ├── apply-theme.sh         # 主题应用核心（root 资源 + 用户配置 + 布局）
-│   ├── layout.js              # Plasma 顶栏 + 悬浮 Dock 布局脚本（evaluateScript）
-│   ├── goldengate-layout      # 布局应用/首登自启/状态查询
-│   ├── goldengate-appearance  # 浅色/深色切换
-│   └── chroot-setup.sh        # 安装阶段在 arch-chroot 内执行的配置脚本
-├── configs/                   # fontconfig 字体替换、fcitx5 拼音配置
-├── assets/
-│   ├── wallpapers/            # 4 张原创 2048×1152 Live 壁纸
-│   └── icons/                 # 原创橙子启动器 Logo、用户头像
-├── iso/
-│   ├── build.sh               # 在 Arch 环境里构建 ISO（mkarchiso）
-│   └── profile/               # archiso profile（releng 改写：自动登录、无安装向导、直接进桌面）
-├── tests/
-│   ├── verify.sh              # 静态自检（CI 与本地均可运行）
-│   └── stub-kwriteconfig6     # 离线测试桩
-└── .github/workflows/build-iso.yml   # GitHub Actions：archlinux 容器内构建 ISO 并发布 iso-latest
-```
-
-## 六、自行构建
-
-方式 A · GitHub Actions（推荐）：推送代码 / 手动触发 `Build GoldenGate OS ISO` 工作流，完成后在 Releases 的 `iso-latest` 或 Actions Artifacts 下载。
-
-方式 B · 本机 Arch Linux：
-
-```bash
-sudo pacman -S --needed archiso rsync curl git
-sudo bash iso/build.sh          # 产物在 out/goldengate-os-27.*.iso
-```
-
-## 七、在已有 Arch 桌面上一键换肤
-
-```bash
-sudo ./install.sh --theme-only --appearance dark   # 只安装主题/布局/登录界面，不分区不装系统
-```
-
-## 八、主题来源与致谢
-
-| 组件 | 来源 | 许可 |
+| 项目 | 旧版 1.x / 27 | 新版 2.0 |
 |---|---|---|
-| WhiteSur-kde（含 WhiteSur Liquid 液态玻璃变体） | [vinceliuice/WhiteSur-kde](https://github.com/vinceliuice/WhiteSur-kde) @ `cf4df59` | GPL-3.0 |
-| MacTahoe 图标 / 指针 | [vinceliuice/MacTahoe-icon-theme](https://github.com/vinceliuice/MacTahoe-icon-theme) @ `839848b` | GPL-3.0 |
-| 菜单栏 / 开机动画 Logo | GoldenGate OS 原创橙色水果图形（`assets/icons/orange.svg`） | MIT |
-| 基础系统 | Arch Linux 官方仓库（Plasma 6.8 / Linux 7.x / SDDM / Kvantum / fcitx5 …） | 各自许可 |
+| 桌面层 | WhiteSur + MacTahoe 主题拼装 | **Aurora 1.5.2** 液态玻璃桌面（菜单栏 / Dock / 通知 / 应用） |
+| 镜像体积 | 约 5.3 GiB（内置 WPS + 微信 + QQ） | 目标约 **2.5–3 GiB**，三款大应用移出主镜像 |
+| 构建速度 | 需在 CI 编译 AUR 大应用，耗时长 | 不再编译大应用；Aurora 使用固定版本包 + SHA256 |
+| 性能适配 | 固定配置 | `goldengate-perftier` 按显卡自动分档 |
+| 品牌 | 替换部分图标 | 全局橙子 Logo + 橙子壁纸 + 保留 Aurora 归属声明 |
+| 旧版本 | — | 旧 ISO 继续保留在 GitHub Release `iso-latest`，不会覆盖 |
 
-GoldenGate OS 自身脚本与壁纸以 MIT 许可发布，见 [LICENSE](LICENSE)。本项目与 Apple Inc. 无关，仅作桌面风格致敬；Logo 与壁纸/照片素材均为原创生成或绘制。
+## 技术架构
+
+- **底座**：Arch Linux x86_64（`archiso` 构建，UEFI + BIOS 双启动）
+- **显示会话**：KDE Plasma 6 Wayland + SDDM 自动登录
+- **桌面层**：`aurora-theme 1.5.2-1`（预下载并校验 SHA256 后离线安装）
+- **首次登录初始化**：`goldengate-provision` 自动运行 Aurora `install.sh --yes`、设置橙子菜单栏图标/壁纸、配置 fcitx5 中文输入法、关闭空闲自动锁屏、调用性能档位脚本；完成后删除自身自启动项
+- **性能档位**：`goldengate-perftier auto|full|balanced|low|status`
+  - `full`：RTX / RX 6/7/8/9 / Arc 等现代显卡
+  - `balanced`：GTX 10 系（含 GTX 1050 Ti，Pascal 架构）、核显、虚拟机 —— 4K 下设中档液态玻璃，兼顾观感与帧率
+  - `low`：老旧设备，降低模糊与动画开销
+  - 同时关闭 Baloo 文件索引以减少后台磁盘 IO
+- **中文环境**：`zh_CN.UTF-8`、中文字体、fcitx5 + 拼音、Firefox 中文包
+- **虚拟化兼容**：仅在虚拟机中通过 systemd 用户环境生成器注入 KWin 稳定性参数，物理机不降级、不关闭三缓冲
+
+## 获取与启动
+
+1. 从 GitHub Release `v2-latest` 下载 `goldengate-os-2.0.*.iso.part-*` 分卷与 `SHA256SUMS` 到同一目录：
+
+   ```bash
+   cat goldengate-os-2.0.*.iso.part-* > goldengate.os.iso
+   sha256sum -c SHA256SUMS
+   ```
+
+2. 写入 U 盘（或直接在 VMware 中选择合并后的 ISO 启动）。Live 模式自动登录：
+
+   - 用户名：`goldengate`
+   - 密码：`goldengate`
+   - 首次进入桌面会自动完成 Aurora 初始化（约 10–30 秒，届时桌面会重启一次，属正常现象）
+
+3. 桌面菜单 →「安装 GoldenGate OS」：
+   - 默认自动选择唯一非移动磁盘
+   - 或多盘时按提示选择，也可命令行：`sudo goldengate-install-live --disk /dev/nvme0n1 --yes`
+   - 默认用户 `goldengate` / 密码 `goldengate`，安装后请修改
+
+## 性能说明（GTX 1050 Ti + 4K）
+
+- GTX 1050 Ti 属于 Pascal（GP107），Arch 官方 `nvidia-open` 不支持，需要使用 AUR 的 `nvidia-580xx-dkms` 遗留闭源驱动；Live ISO 默认使用开源 `nouveau`/Mesa 可正常点亮桌面，安装到硬盘后建议按 ArchWiki 安装 580xx 驱动。
+- 4K 2D 桌面、窗口移动和 Aurora 中档液态玻璃在 1050 Ti 上可用；大面积多窗口透明模糊属于 GPU 重负载，`goldengate-perftier auto` 会自动设为 `balanced`。
+- 可随时手动调整：
+
+  ```bash
+  goldengate-perftier status
+  sudo -u goldengate goldengate-perftier full
+  sudo -u goldengate goldengate-perftier low
+  ```
+
+## 国产办公/通讯应用
+
+WPS Office、微信 Linux 版、QQ Linux 版不再打入主 ISO（避免镜像臃肿与 CI 构建过慢）。主系统可独立运行；应用包与安装入口将作为独立离线包发布，按需安装，不占用基础镜像体积。
+
+## 本地构建
+
+需要 Arch Linux 环境（或 Arch 容器）与 `archiso`：
+
+```bash
+sudo pacman -Syu --needed archiso rsync git curl squashfs-tools libarchive
+OUTDIR="$PWD/out" bash iso/build.sh
+```
+
+`iso/build.sh` 会：
+1. 检查 archiso；
+2. 运行 `scripts/fetch-aurora.sh` 下载固定版本 `aurora-theme-1.5.2-1-x86_64.pkg.tar.zst` 并校验 SHA256；
+3. 将仓库脚本与素材同步进 ISO profile；
+4. 调用 `mkarchiso` 生成 `out/` 下的 ISO。
+
+CI 位于 `.github/workflows/build-iso.yml`，仅在 `v2` 分支触发，产物发布到 Release `v2-latest`。
+
+## 目录结构
+
+```
+assets/                壁纸、橙子图标、SDDM 头像
+configs/               fontconfig 等系统配置
+iso/profile/           archiso profile（包清单、Live 配置、SDDM）
+scripts/packages.sh    Live / 目标系统软件包清单
+scripts/fetch-aurora.sh           固定版本 Aurora 下载与校验
+scripts/goldengate-provision      首次登录初始化
+scripts/goldengate-perftier       性能档位
+scripts/setup-goldengate-integration.sh   Live / 目标系统共用集成
+install.sh             硬盘安装器入口
+tests/verify.sh        静态自检（CI 第一步）
+third_party/aurora/    Aurora LICENSE / NOTICE / UPSTREAM 归属声明
+```
+
+## 许可与归属
+
+- 本项目代码：MIT（见 `LICENSE`，如与上游条款冲突以上游 GPL-3.0 为准）
+- Aurora 桌面层：GPL-3.0 + NOTICE 追加条款，**Aurora by xt0n1 (https://github.com/xt0n1-t3ch)**；本作基于 Aurora 修改但非官方发行版，原作者不提供背书
+- 其他上游主题/素材保留各自许可

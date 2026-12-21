@@ -32,15 +32,15 @@ rsync -a \
   --exclude 'iso/upstream' --exclude '.github' \
   "$ROOT"/ "$PROFILE/airootfs/opt/goldengate/src/"
 
-echo "==> 2/4 准备上游主题源码（固定提交，可复现）"
-bash "$ROOT/scripts/fetch-upstream.sh" "$PROFILE/airootfs/opt/goldengate/upstream"
+echo "==> 2/4 准备 Aurora 桌面包（固定版本 + SHA256，保留上游归属）"
+bash "$ROOT/scripts/fetch-aurora.sh" "$PROFILE/airootfs/opt/aurora"
 
 echo "==> 3/4 生成 Live 软件包列表 $PROFILE/packages.x86_64"
 # shellcheck source=../scripts/packages.sh
 ( source "$ROOT/scripts/packages.sh"; gg_package_list live ) >"$PROFILE/packages.x86_64"
 echo "    共 $(wc -l <"$PROFILE/packages.x86_64") 个软件包"
 
-echo "==> 4/4 mkarchiso 构建 ISO（首次需下载全部软件包，约 10–25 分钟）"
+echo "==> 4/4 mkarchiso 构建 ISO（Arch + KDE + Aurora，首次需下载软件包）"
 mkdir -p "$OUT"
 rm -rf "$WORK"
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(date +%s)}"

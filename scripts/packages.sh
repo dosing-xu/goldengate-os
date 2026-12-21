@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# GoldenGate OS — 软件包清单（Arch 官方仓库）
+# GoldenGate OS 2.0 — 软件包清单（Arch 官方仓库；Aurora 以固定版本本地包安装）
 # shellcheck shell=bash
 
-# 所有系统共同的基础 + 桌面软件（全部来自 Arch 官方仓库，无需 AUR）
+# 所有系统共同的基础 + KDE Plasma 6 + Aurora 依赖 + 中文环境
 gg_common_packages() {
-  cat <<'EOF'
+  cat <<'PKGEOF'
 base
 linux
 linux-firmware
@@ -22,9 +22,11 @@ bluez-utils
 plasma-meta
 sddm
 sddm-kcm
+ksshaskpass
 kvantum
 qt6-tools
 dolphin
+dolphin-plugins
 konsole
 kate
 ark
@@ -33,7 +35,15 @@ okular
 kcalc
 haruna
 spectacle
+kinfocenter
+xdg-desktop-portal
 xdg-desktop-portal-kde
+plasma-nm
+plasma-pa
+plasma5support
+milou
+powerdevil
+bluez-qt
 plasma-systemmonitor
 kde-gtk-config
 libnotify
@@ -52,6 +62,7 @@ noto-fonts-cjk
 noto-fonts-emoji
 inter-font
 ttf-jetbrains-mono
+ttf-jetbrains-mono-nerd
 xdg-user-dirs
 xdg-utils
 mesa
@@ -74,47 +85,59 @@ zip
 7zip
 htop
 bash-completion
-# ---- 第三方中文应用（WPS Office / 微信 / QQ）的运行时依赖 ----
-# WPS Office
+# ---- Aurora 1.5.2 依赖（与上游 PKGBUILD 对齐）----
+qt6-base
+qt6-declarative
+qt6-svg
+qt6-5compat
+qt6-shadertools
+kconfig
+kcoreaddons
+kcrash
+kdbusaddons
+kglobalaccel
+ki18n
+kiconthemes
+kio
+kitemmodels
+kjobwidgets
+knotifications
+kparts
+kfilemetadata
+purpose
+kpackage
+krunner
+kservice
+kstatusnotifieritem
+kwindowsystem
+kxmlgui
+kcmutils
+solid
+kirigami
+kirigami-addons
+kdeclarative
+ksvg
+kquickcharts
+plasma-workspace
+plasma-activities
+libplasma
+kwin
+kdecoration
+layer-shell-qt
+wayland
+ktexteditor
+dconf
+xsettingsd
 fontconfig
-xorg-mkfontscale
-libxrender
-desktop-file-utils
-shared-mime-info
-glu
-sdl2
-hicolor-icon-theme
-libxss
-sqlite
-libtool
-libxslt
-libjpeg-turbo
-cups
-pango
-# 微信 Linux 版
-at-spi2-core
-bubblewrap
-flatpak-xdg-utils
-pipewire-jack
-libpulse
-libxcomposite
-libxdamage
-libxkbcommon-x11
-libxrandr
-xcb-util-image
-xcb-util-keysyms
-xcb-util-renderutil
-xcb-util-wm
-xdg-desktop-portal
-# QQ Linux 版
-nss
-alsa-lib
-gtk3
-gjs
-openjpeg2
-openslide
-libayatana-appindicator
-EOF
+systemd
+dbus
+python
+python-pillow
+tar
+pacman-contrib
+glibc
+libgcc
+PKGEOF
 }
 
 # 安装到硬盘时额外需要的引导/文件系统工具
@@ -137,7 +160,7 @@ gg_boot_packages() {
 
 # Live ISO 额外需要的工具（安装器、虚拟机增强）
 gg_live_packages() {
-  cat <<'EOF'
+  cat <<'PKGEOF'
 arch-install-scripts
 mkinitcpio-archiso
 syslinux
@@ -149,7 +172,7 @@ open-vm-tools
 virtualbox-guest-utils-nox
 intel-ucode
 amd-ucode
-EOF
+PKGEOF
 }
 
 # 输出单行、去重、去空行的完整包列表

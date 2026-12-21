@@ -82,8 +82,7 @@ if [[ "$THEME_ONLY" -eq 1 ]]; then
   if [[ "$(id -u)" -ne 0 ]]; then
     gg_die "--theme-only 需要 root 权限（用于安装系统级资源与 SDDM 登录主题），请使用 sudo"
   fi
-  gg_info "为当前 Arch 系统应用 GoldenGate 主题（外观: $APPEARANCE）"
-  exec bash "$SRC_ROOT/scripts/apply-theme.sh" --src "$SRC_ROOT" --appearance "$APPEARANCE"
+  gg_die "--theme-only 在 2.0 中改为由 Live ISO 首次登录自动应用 Aurora；请在 GoldenGate OS 2.0 Live 环境中安装到硬盘"
 fi
 
 # ============================================================================
@@ -178,12 +177,12 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
 交换文件      : ${SWAP_SIZE} (/swapfile)（0 表示不创建）
 主机名/时区   : ${HOST_NAME} / ${TIMEZONE}
 用户          : ${USER_NAME}（密码: ${USER_PASSWORD}，加入 wheel 组并启用 sudo）
-默认外观      : ${APPEARANCE}（WhiteSur Liquid + MacTahoe 图标 + Kvantum 液态玻璃）
-桌面环境      : KDE Plasma 6 (Wayland) + SDDM + Firefox + fcitx5 拼音 + Dolphin/Konsole/Kate 等
+桌面层        : Aurora 1.5.2（based on Aurora by xt0n1）+ 橙子品牌 + 中文输入法 + 性能档位
+桌面环境      : KDE Plasma 6 (Wayland) + SDDM + Firefox + fcitx5 拼音 + Aurora 原生应用
 软件包数量    : ${#PKGS[@]} 个（全部来自 Arch 官方仓库）
 软件包        : ${PKGS[*]}
 将执行的步骤  : 1) sgdisk 清空并分区  2) mkfs.fat / mkfs.ext4  3) pacstrap 安装系统与桌面
-                4) 复制 /opt/goldengate 资源  5) arch-chroot 写入配置、用户、引导(systemd-boot/GRUB)、主题
+                4) 复制 /opt/goldengate 资源  5) arch-chroot 写入配置、用户、引导(systemd-boot/GRUB)、Aurora 集成
                 6) 卸载并提示重启
 ============================================================================================
 EOF
@@ -257,18 +256,13 @@ rsync -a --delete \
   --exclude 'iso/profile' --exclude '.github' \
   "$SRC_ROOT"/ /mnt/opt/goldengate/src/
 
-UPSTREAM_COPIED=0
-for cand in /opt/goldengate/upstream "$SRC_ROOT/iso/upstream" "$SRC_ROOT/upstream"; do
-  if [[ -f "$cand/WhiteSur-kde/install.sh" && -f "$cand/MacTahoe-icon-theme/install.sh" ]]; then
-    rsync -a "$cand"/ /mnt/opt/goldengate/upstream/
-    UPSTREAM_COPIED=1
-    break
-  fi
-done
-if [[ "$UPSTREAM_COPIED" -eq 1 ]]; then
-  gg_ok "主题源码已从本地复制（离线可用）"
+# 复制固定版本的 Aurora 桌面包，供目标系统离线安装
+if [[ -f /opt/aurora/aurora-theme.pkg.tar.zst ]]; then
+  mkdir -p /mnt/opt/aurora
+  cp -a /opt/aurora/. /mnt/opt/aurora/
+  gg_ok "Aurora 桌面包已复制（离线可用）"
 else
-  gg_info "未找到本地主题源码，首次配置时将自动联网下载（约 130 MB）"
+  gg_die "缺少 /opt/aurora/aurora-theme.pkg.tar.zst，请在 GoldenGate OS 2.0 Live ISO 中运行"
 fi
 
 # 复制第三方中文应用包（WPS / 微信 / QQ），供目标系统本地离线安装
@@ -307,7 +301,7 @@ arch-chroot /mnt /bin/bash /opt/goldengate/src/scripts/chroot-setup.sh \
   --esp-part "${P_ESP:-}" \
   --esp-partuuid "${ESP_SRC:-}" \
   --src /opt/goldengate/src \
-  --upstream /opt/goldengate/upstream
+  --aurora /opt/aurora
 
 # ---- 6. 收尾 ----
 gg_step "6/7 卸载目标系统"
@@ -320,14 +314,14 @@ cat <<EOF
 
   ██████  GoldenGate OS 安装完成  ██████
 
-  系统      : Arch Linux + KDE Plasma 6 (Wayland)，macOS 27 “Golden Gate” 液态玻璃风格
+  系统      : Arch Linux + KDE Plasma 6 (Wayland) + Aurora 仿 macOS 桌面（based on Aurora by xt0n1）
   启动方式  : $([[ "$FIRMWARE" == "uefi" ]] && echo "UEFI systemd-boot" || echo "Legacy BIOS GRUB")
   登录用户  : ${USER_NAME}
   登录密码  : ${USER_PASSWORD}    （首次进入后请用 passwd 修改）
   中文输入  : fcitx5 拼音（Ctrl+Space 切换）
   Spotlight : Command(Super/Windows 键) + Space 呼出 KRunner 搜索
   Mission Control : Super + W 打开概览
-  切换外观  : 应用菜单搜索 “切换外观”，或终端执行 goldengate-appearance dark|light
+  性能档位  : goldengate-perftier status   （1050 Ti 4K 默认 balanced；可切换 full / low）
 
   现在可以拔出安装介质并重启： reboot
 EOF

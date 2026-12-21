@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# GoldenGate OS 2.0 — 仿 macOS 桌面的性能档位（4K / 1050 Ti 友好）
+# 用法: goldengate-perftier [auto|full|balanced|low|status]
+set -euo pipefail
+
+CFG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/goldengate"
+CFG="$CFG_DIR/perftier"
+KW="$(command -v kwriteconfig6 || command -v kwriteconfig5 || true)"
+
+gpu_name() {
+  if command -v lspci >/dev/null 2>&1; then
+    lspci 2>/dev/null | grep -Ei 'vga|3d|display' | head -n 3 | tr '\n' ' '
+  fi
+}
+
+detect_tier() {
+  local gpu
+  gpu="$(gpu_name)"
+  # 1050 Ti / GTX 10 / Pascal / Maxwell / Volta：4K 用中档模糊，避免老卡在 Wayland 下掉帧
+  if grep -qiE 'GTX 10[0-9]{2}|GT 10[0-9]{2}|Pascal|Quadro P|TITAN X|Tesla P|GTX 9[0-9]{2}|GTX 7[0-9]{2}' <<<"$gpu"; then
+    echo balanced
+  # RTX / RX 6000+ / Arc：全特效档（4K 高刷仍建议按需降档）
+  elif grep -qiE 'RTX|Radeon RX (6|7|8|9)[0-9]{3}|Arc [AB][0-9]{3}' <<<"$gpu"; then
+    echo full
+  # 虚拟机显卡 / 核显 / 未知：中档，保证 Live 与办公流畅
+  else
+    echo balanced
+  fi
+}
+
+apply_tier() {
+  local tier="$1" strength noise sat anim
+  case "$tier" in
+    full)     strength=16; noise=4; sat=150; anim=1 ;;
+    balanced) strength=8;  noise=2; sat=130; anim=1 ;;
+    low)      strength=4;  noise=1; sat=110; anim=0.5 ;;
+    *) echo "goldengate-perftier: 未知档位 $tier（auto|full|balanced|low|status）" >&2; exit 2 ;;
+  esac
+  mkdir -p "$CFG_DIR"
+  printf '%s\n' "$tier" >"$CFG"
+  if [[ -n "$KW" ]]; then
+    "$KW" --file kwinrc --group Plugins --key blurEnabled true
+    "$KW" --file kwinrc --group Effect-blur --key BlurStrength "$strength"
+    "$KW" --file kwinrc --group Effect-blur --key NoiseStrength "$noise"
+    "$KW" --file kwinrc --group Effect-blur --key Saturation "$sat"
+    "$KW" --file kwinrc --group Compositing --key LatencyPolicy Low
+    "$KW" --file kdeglobals --group KDE --key AnimationDurationFactor "$anim"
+    "$KW" --file baloofilerc --group Basic --key Indexing-Enabled false
+  fi
+  if command -v qdbus6 >/dev/null 2>&1; then
+    timeout 5 qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
+  fi
+  echo "GoldenGate 性能档位: $tier (blur=$strength, noise=$noise, saturation=$sat, animation=$anim)"
+}
+
+case "${1:-auto}" in
+  auto) apply_tier "$(detect_tier)" ;;
+  status)
+    printf '当前档位: %s\n' "$(cat "$CFG" 2>/dev/null || echo '未设置（默认 balanced）')"
+    printf '检测显卡: %s\n' "$(gpu_name)"
+    printf '推荐档位: %s\n' "$(detect_tier)"
+    ;;
+  full|balanced|low) apply_tier "$1" ;;
+  -h|--help|help) sed -n '2,5p' "$0" ;;
+  *) echo "用法: goldengate-perftier [auto|full|balanced|low|status]" >&2; exit 2 ;;
+esac

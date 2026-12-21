@@ -21,7 +21,7 @@ ROOT_PARTUUID=""
 ESP_PART=""
 ESP_PARTUUID=""
 SRC="/opt/goldengate/src"
-UPSTREAM="/opt/goldengate/upstream"
+AURORA="/opt/aurora"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -37,7 +37,8 @@ while [[ $# -gt 0 ]]; do
     --esp-part) ESP_PART="${2:-}"; shift 2 ;;
     --esp-partuuid) ESP_PARTUUID="${2:-}"; shift 2 ;;
     --src) SRC="${2:?}"; shift 2 ;;
-    --upstream) UPSTREAM="${2:?}"; shift 2 ;;
+    --upstream) shift 2 ;;
+    --aurora) AURORA="${2:?}"; shift 2 ;;
     *) gg_die "chroot-setup: 未知参数 $1" ;;
   esac
 done
@@ -173,15 +174,11 @@ if compgen -G "/opt/goldengate/aurpkgs/*.pkg.tar.zst" >/dev/null; then
   gg_ok "WPS Office / 微信 / QQ 已安装并设为 Office 文档默认应用"
 fi
 
-# ---- 6. 应用 GoldenGate 主题 ----
-gg_step "[chroot 6/8] 应用 GoldenGate 主题（外观: $APPEARANCE）"
-if [[ ! -f "$UPSTREAM/WhiteSur-kde/install.sh" || ! -f "$UPSTREAM/MacTahoe-icon-theme/install.sh" ]]; then
-  bash "$SRC/scripts/fetch-upstream.sh" "$UPSTREAM"
-fi
-bash "$SRC/scripts/apply-theme.sh" \
-  --user "$USER_NAME" --appearance "$APPEARANCE" \
-  --src "$SRC" --upstream "$UPSTREAM" --no-layout
-gg_ok "主题已应用"
+# ---- 6. 安装 Aurora 桌面包与首次登录初始化 ----
+gg_step "[chroot 6/8] 安装 Aurora 桌面层并配置首次登录初始化"
+bash "$SRC/scripts/setup-goldengate-integration.sh" \
+  --user "$USER_NAME" --home "/home/${USER_NAME}" --src "$SRC" --aurora "$AURORA"
+gg_ok "Aurora 1.5.2 已预置；首次登录自动应用桌面、橙子品牌与性能档位"
 
 # ---- 7. 常规目录 / 权限收尾 ----
 gg_step "[chroot 7/8] 目录与权限收尾"

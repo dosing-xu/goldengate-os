@@ -1,15 +1,16 @@
-name: Build GoldenGate OS ISO
+name: Build GoldenGate OS 2.0 ISO
 
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [v2]
     paths:
       - 'assets/**'
       - 'configs/**'
       - 'scripts/**'
       - 'iso/**'
       - 'install.sh'
+      - 'third_party/**'
       - '.github/workflows/build-iso.yml'
 
 permissions:
@@ -42,7 +43,7 @@ jobs:
         run: |
           bash tests/verify.sh
 
-      - name: Build third-party apps + ISO (Arch Linux container)
+      - name: Build ISO (Arch Linux + KDE + Aurora)
         run: |
           set -euo pipefail
           docker run --rm --privileged \
@@ -51,7 +52,6 @@ jobs:
             archlinux:latest bash -lc '
               set -euo pipefail
               pacman -Syu --noconfirm --needed archiso rsync git curl github-cli squashfs-tools libarchive
-              bash scripts/build-aur.sh iso/profile/airootfs/opt/goldengate/aurpkgs
               OUTDIR="$PWD/out" bash iso/build.sh
               rm -rf /tmp/goldengate-iso-work /var/cache/pacman/pkg/*
             '
@@ -69,14 +69,14 @@ jobs:
       - name: Upload ISO artifact
         uses: actions/upload-artifact@v4
         with:
-          name: goldengate-os-iso
+          name: goldengate-os-2.0-iso
           path: |
             out/*.iso
             out/SHA256SUMS
           retention-days: 14
           compression-level: 0
 
-      - name: Publish / update GitHub Release (iso-latest)
+      - name: Publish / update GitHub Release (v2-latest)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
@@ -90,11 +90,15 @@ jobs:
           split -b 1900M -d -a 2 "$ISO" "$ISO.part-"
           rm -f "$ISO"
           ls -lh
-          gh release delete iso-latest --yes --cleanup-tag 2>/dev/null || true
+          gh release delete v2-latest --yes --cleanup-tag 2>/dev/null || true
           NOTES=$(cat <<NOTES_EOF
-          **GoldenGate OS 27** — Arch Linux × macOS 27 "Golden Gate" 风格桌面（Live + 安装器）
+          **GoldenGate OS 2.0** — Arch Linux × KDE Plasma 6 Wayland × Aurora 桌面层（based on Aurora by xt0n1）
 
-          内置应用：WPS Office（替代 Microsoft Office，原生兼容 docx/xlsx/pptx）、微信 Linux 版、QQ Linux 版、Firefox、KDE 全套应用。
+          - 桌面：Aurora 1.5.2 液态玻璃 macOS 风格（首次登录自动应用），金门橙子品牌替代苹果 Logo
+          - 中文：fcitx5 拼音 + 中文字体，Firefox / Dolphin / Konsole / Kate 等开箱即用
+          - 性能：goldengate-perftier 自动分档（GTX 1050 Ti 等 Pascal 显卡 4K 默认 balanced 中档液态玻璃）
+          - 轻量：WPS / 微信 / QQ 不再打入主镜像，另行按需安装离线应用包；完整版约 2.5–3GB
+          - 许可：Aurora by xt0n1 (https://github.com/xt0n1-t3ch)，GPL-3.0 + NOTICE 归属条款；本作基于 Aurora 修改
 
           下载全部 \`${NAME}.part-*\` 分卷与 \`SHA256SUMS\` 到同一目录后：
 
@@ -104,10 +108,10 @@ jobs:
           sudo dd if=${NAME} of=/dev/sdX bs=4M status=progress oflag=sync   # 或使用 Rufus / balenaEtcher 写入 U 盘
           \`\`\`
 
-          启动后自动进入 macOS 风格桌面（Live 用户 goldengate / 密码 goldengate，sudo 免密）；在应用菜单打开“安装 GoldenGate OS”即可安装到硬盘（安装后同样自带 WPS/微信/QQ）。
+          启动后自动进入桌面（Live 用户 goldengate / 密码 goldengate）；应用菜单打开“安装 GoldenGate OS”安装到硬盘。旧版 27 继续保留在 iso-latest。
           NOTES_EOF
           )
-          gh release create iso-latest "$ISO".part-* SHA256SUMS \
-            --title "GoldenGate OS 27 ISO（最新构建）" \
+          gh release create v2-latest "$ISO".part-* SHA256SUMS \
+            --title "GoldenGate OS 2.0 ISO（Arch + Aurora，最新构建）" \
             --notes "$NOTES" \
             --target "$GITHUB_SHA"
