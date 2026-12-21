@@ -56,6 +56,8 @@ jobs:
               rm -rf /tmp/goldengate-iso-work /var/cache/pacman/pkg/*
             '
           ls -lh out
+          # 容器内 root 生成的产物归还给 runner 用户，后续校验/上传才能写入
+          sudo chown -R "$(id -u):$(id -g)" out
 
       - name: Checksums
         run: |
