@@ -459,7 +459,6 @@ PlasmoidItem {
                         }
                     }
                 }
-            }
 
             // 程序坞入口
             Rectangle {
