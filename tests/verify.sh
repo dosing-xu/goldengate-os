@@ -114,6 +114,17 @@ if [[ "$(cat "$TMP_GG/home/.config/goldengate/perftier" 2>/dev/null)" == "low" ]
 else
   fail "apply_tier 写入结果不符合预期"
 fi
+status_out="$(
+  HOME="$TMP_GG/home" XDG_CONFIG_HOME="$TMP_GG/home/.config" \
+    PATH="$TMP_GG/nouveau4k:$TMP_GG/bin:$PATH" \
+    bash -c 'source scripts/goldengate-perftier; print_status'
+)"
+if [[ "$(grep -c '^推荐档位:' <<<"$status_out")" -eq 1 ]] \
+   && grep -q '推荐档位: low（blur=3, noise=0, saturation=110, animation=0.5）' <<<"$status_out"; then
+  ok "status 推荐档位输出单行且参数完整"
+else
+  fail "status 推荐档位输出异常: $status_out"
+fi
 
 echo "== 4. v2 主镜像不再合并大型国产应用"
 for pkg in wps-office linuxqq wechat-universal-bwrap wechat-bin; do

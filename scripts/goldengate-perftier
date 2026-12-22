@@ -197,14 +197,14 @@ apply_tier() {
 }
 
 print_status() {
-  local tier drv cls rec res uhd=0 blur noise sat anim rec_line
+  local tier drv cls rec res uhd=0 blur noise sat anim rec_strength rec_noise rec_sat rec_anim rec_aurora
   tier="$(cat "$CFG" 2>/dev/null || true)"
   drv="$(driver_name)"
   cls="$(gpu_class)"
   rec="$(detect_tier)"
   res="$(screen_resolution || true)"
   if is_uhd; then uhd=1; fi
-  rec_line="$(profile_values "$rec" "$uhd")"
+  read -r rec_strength rec_noise rec_sat rec_anim rec_aurora < <(profile_values "$rec" "$uhd")
   printf '当前档位: %s\n' "${tier:-未设置（默认 balanced）}"
   printf '检测显卡: %s\n' "$(gpu_name | sed 's/[[:space:]]*$//')"
   printf '当前驱动: %s (%s)\n' "$(driver_label)" "$drv"
@@ -218,7 +218,7 @@ print_status() {
     printf '当前分辨率: 未知（按非 4K 档处理）\n'
   fi
   printf '推荐档位: %s（blur=%s, noise=%s, saturation=%s, animation=%s）\n' \
-    "$rec" $rec_line
+    "$rec" "$rec_strength" "$rec_noise" "$rec_sat" "$rec_anim"
   if [[ -n "$KR" ]]; then
     blur="$("$KR" --file kwinrc --group Effect-blur --key BlurStrength 2>/dev/null || true)"
     noise="$("$KR" --file kwinrc --group Effect-blur --key NoiseStrength 2>/dev/null || true)"
