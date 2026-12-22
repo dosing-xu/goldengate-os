@@ -133,24 +133,18 @@ def parse_component(comp):
         return None
     summaries = [c for c in comp if c.tag == "summary"]
     summary = pick_lang_any(summaries)
-    desc_parts = []
+    desc_parts, zh_parts = [], []
     for d in comp.findall("description"):
-        zh_parts, def_parts = [], []
-        for el in d:
-            if el.tag not in ("p", "li"):
-                continue
-            t = " ".join("".join(el.itertext()).split())
-            if not t:
-                continue
-            lang = el.get(XML_LANG, "")
-            if lang == "":
-                def_parts.append(t)
-            elif lang.lower().startswith("zh"):
-                zh_parts.append(t)
-        picked = zh_parts or def_parts
-        if picked:
-            desc_parts.append(" ".join(picked))
-    desc = "\n".join(x for x in desc_parts if x)
+        lang = d.get(XML_LANG, "")
+        text = " ".join(" ".join("".join(el.itertext()).split()) for el in d if el.tag in ("p", "li"))
+        text = text or " ".join("".join(d.itertext()).split())
+        if not text:
+            continue
+        if lang == "":
+            desc_parts.append(text)
+        elif lang.lower().startswith("zh"):
+            zh_parts.append(text)
+    desc = "\n".join(zh_parts or desc_parts)
     desktop = ""
     l = comp.find("launchable")
     if l is not None and (l.text or "").strip():
