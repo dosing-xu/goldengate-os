@@ -1,17 +1,16 @@
 # GoldenGate OS 2.0
 
-基于 **Arch Linux + KDE Plasma 6 (Wayland) + Aurora 桌面层** 的中文仿 macOS 桌面系统。目标：开箱即用、4K 流畅、像素级还原 macOS 桌面观感，同时用**金门橙子**替代苹果 Logo。
+基于 **Arch Linux + KDE Plasma 6 (Wayland) + 自研 GoldenGate Shell** 的中文仿 macOS 桌面系统。视觉基线为 **macOS 12 Monterey**：底座复用 KDE Plasma / KWin，桌面壳层（顶栏、菜单栏、状态与控制中心、悬浮 Dock、桌面小组件、登录页品牌层）由本项目自研，窗口装饰、图标与指针采用固定版本的 **WhiteSur-kde** 与 **MacTahoe-icon-theme**，并以**金门橙子**替代苹果 Logo。
 
-> **based on Aurora by xt0n1 (https://github.com/xt0n1-t3ch)**  
-> Aurora 采用 GPL-3.0 + NOTICE 额外归属条款；本项目的修改版已保留原始 `LICENSE`、`NOTICE.md` 并在 `third_party/aurora/UPSTREAM.md` 中声明来源。详见 `third_party/aurora/`。
+> **第三方桌面资源归属**：WhiteSur-kde（`vinceliuice/WhiteSur-kde`，commit `cf4df59`，GPL-3.0）与 MacTahoe-icon-theme（`vinceliuice/MacTahoe-icon-theme`，commit `839848b`）。构建时由 `scripts/fetch-upstream.sh` 按固定 commit 拉取并保留上游 LICENSE；应用入口与布局逻辑为 GoldenGate OS 自研。早期参考过的 Aurora 桌面层已从构建与运行链路移除，`third_party/aurora/` 仅作历史归档保留。
 
 ## 2.0 相对旧版的变化
 
 | 项目 | 旧版 1.x / 27 | 新版 2.0 |
 |---|---|---|
-| 桌面层 | WhiteSur + MacTahoe 主题拼装 | **Aurora 1.5.2** 液态玻璃桌面（菜单栏 / Dock / 通知 / 应用） |
+| 桌面层 | WhiteSur + MacTahoe 主题拼装 | **自研 GoldenGate Shell** + 固定版本 WhiteSurLiquid / MacTahoe 资源 |
 | 镜像体积 | 约 5.3 GiB（内置 WPS + 微信 + QQ） | 目标约 **2.5–3 GiB**，三款大应用移出主镜像 |
-| 构建速度 | 需在 CI 编译 AUR 大应用，耗时长 | 不再编译大应用；Aurora 使用固定版本包 + SHA256 |
+| 构建速度 | 需在 CI 编译 AUR 大应用，耗时长 | 不再编译大应用；上游主题按固定 commit 拉取，无 AUR 编译 |
 | 性能适配 | 固定配置 | `goldengate-perftier` 按显卡、驱动、分辨率自动分档，并即时重载 KWin 特效 |
 | 品牌 | 替换部分图标 | 全局橙子 Logo + 橙子壁纸 + 保留 Aurora 归属声明 |
 | 旧版本 | — | 旧 ISO 继续保留在 GitHub Release `iso-latest`，不会覆盖 |
@@ -20,13 +19,13 @@
 
 - **底座**：Arch Linux x86_64（`archiso` 构建，UEFI + BIOS 双启动）
 - **显示会话**：KDE Plasma 6 Wayland + SDDM 自动登录
-- **桌面层**：`aurora-theme 1.5.2-1`（预下载并校验 SHA256 后离线安装）
-- **首次登录初始化**：`goldengate-provision` 自动运行 Aurora `install.sh --yes`、设置橙子菜单栏图标/壁纸、配置 fcitx5 中文输入法、关闭空闲自动锁屏、调用性能档位脚本；完成后删除自身自启动项
+- **桌面层**：自研 GoldenGate Shell（`org.goldengate.menubar` / `status` / `widgets` / `dockseparator`）+ `scripts/apply-theme.sh` 安装 WhiteSurLiquid 窗口装饰/SDDM 与 MacTahoe 图标/指针
+- **首次登录初始化**：`goldengate-provision` 等待 `plasmashell` 就绪后刷新自研 plasmoid、调用 `goldengate-layout --apply` 应用菜单栏/Dock/桌面小组件/壁纸，配置 fcitx5 中文输入法、关闭空闲自动锁屏、调用性能档位与系统调优脚本；完成后删除自身自启动项
 - **性能档位**：`goldengate-perftier auto|full|balanced|low|status`
   - `full`：RTX / RX 6/7/8/9 / Arc 等现代显卡；4K 下自动把模糊从 16 降到 12
   - `balanced`：GTX 10 系（含 GTX 1050 Ti，Pascal 架构）配合 NVIDIA 闭源驱动、核显、虚拟机；4K 下采用 `blur=6 / noise=1 / saturation=125 / animation=1`
   - `low`：Pascal 显卡在 **nouveau 开源驱动 + 4K** 下自动降档，或手动用于老旧设备；4K 下采用 `blur=3 / noise=0 / saturation=110 / animation=0.5`，仍保留轻量液态玻璃
-  - 自动识别 `kscreen-doctor` 当前启用分辨率；关闭 `wobblywindows`、`translucency`、`magiclamp` 等非必要高耗特效，保留 Aurora Motion 与菜单滑动；切换档位时立即卸载/重载特效并刷新动画时长
+  - 自动识别 `kscreen-doctor` 当前启用分辨率；关闭 `wobblywindows`、`translucency`、`magiclamp` 等非必要高耗特效，保留 WhiteSur 窗口过渡与菜单滑动；切换档位时立即卸载/重载特效并刷新动画时长
   - 关闭 Baloo 文件索引以减少后台磁盘 IO
 - **系统级调优**：写入 Aurora 实测的内存 / THP / zram 配置（lz4 zram、`vm.swappiness=10`、脏页写回上限、THP `defer`）；`goldengate-system-tune` 可在当前会话立即补应用 sysctl / THP，zram 配置在下次启动生效；不启用 `scx_lavd` 调度器以保持镜像轻量
 - **状态诊断**：`goldengate-perftier status` 显示显卡、当前驱动、分辨率、推荐档位和 KWin 实际生效参数；检测到 Pascal 显卡仍走 `nouveau` 时会提示安装 NVIDIA 580xx 驱动
@@ -46,7 +45,7 @@
 
    - 用户名：`goldengate`
    - 密码：`goldengate`
-   - 首次进入桌面会自动完成 Aurora 初始化（约 10–30 秒，届时桌面会重启一次，属正常现象）
+   - 首次进入桌面会自动完成 GoldenGate Shell 布局初始化（约 10–30 秒，桌面会短暂刷新一次，属正常现象）
 
 3. 桌面菜单 →「安装 GoldenGate OS」：
    - 默认自动选择唯一非移动磁盘

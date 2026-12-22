@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "GoldenGate OS"
+            }
+        ],
+        "Category": "Windows and Tasks",
+        "Description": "macOS Dock 右侧应用区与废纸篓之间的细分隔线",
+        "Icon": "goldengate-apple",
+        "Id": "org.goldengate.dockseparator",
+        "License": "GPL-2.0+",
+        "Name": "GoldenGate Dock 分隔线",
+        "Name[en]": "GoldenGate Dock Separator",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-MainScript": "ui/main.qml"
+}

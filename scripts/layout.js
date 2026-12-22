@@ -143,7 +143,7 @@
     tasks.writeConfig("showOnlyMinimized", "false");
 
     // 4.2  分隔符 + 回收站（对应 macOS Dock 右侧废纸篓区）
-    dock.addWidget("org.kde.plasma.marginsseparator");
+    dock.addWidget("org.goldengate.dockseparator");
     dock.addWidget("org.kde.plasma.trash");
 
     // ---- 5. 桌面小组件（左上角：日历 + 天气 + 照片）--------------------------

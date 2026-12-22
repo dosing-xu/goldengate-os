@@ -61,7 +61,7 @@ for pat in 'skip-tuning' 'WhiteSur-kde/install.sh' 'MacTahoe-icon-theme/install.
   grep -q "$pat" scripts/apply-theme.sh && ok "apply-theme.sh 含 $pat" || fail "apply-theme.sh 缺少 $pat"
 done
 for pat in 'org.goldengate.menubar' 'org.goldengate.status' 'org.goldengate.widgets' \
-           'org.kde.plasma.icontasks' 'preferred://browser' 'addWidget("org.goldengate.widgets"'; do
+           'org.kde.plasma.icontasks' 'org.goldengate.dockseparator' 'preferred://browser' 'addWidget("org.goldengate.widgets"'; do
   grep -q "$pat" scripts/layout.js && ok "layout.js 含 $pat" || fail "layout.js 缺少 $pat"
 done
 for f in assets/plasmoids/org.goldengate.*/metadata.json; do
