@@ -75,7 +75,7 @@ gg_step "[chroot 2/8] 创建用户 $USER_NAME 并配置 sudo"
 if ! id "$USER_NAME" >/dev/null 2>&1; then
   useradd -m -c "GoldenGate User" -s /bin/bash "$USER_NAME"
 fi
-for g in wheel video audio storage input power rfkill network optical scanner lp render kvm; do
+for g in wheel video audio storage input power rfkill network optical scanner lp render kvm docker; do
   if getent group "$g" >/dev/null 2>&1; then
     usermod -aG "$g" "$USER_NAME" || true
   fi
@@ -89,6 +89,19 @@ gg_ok "用户 $USER_NAME 已创建（wheel 组，可用 sudo）"
 gg_step "[chroot 3/8] 启用系统服务"
 systemctl enable NetworkManager.service >/dev/null 2>&1 || true
 systemctl enable bluetooth.service >/dev/null 2>&1 || true
+systemctl enable docker.service >/dev/null 2>&1 || true
+systemctl enable containerd.service >/dev/null 2>&1 || true
+# Docker 国内镜像加速（直连 Docker Hub 在国内网络会超时）
+mkdir -p /etc/docker
+cat >/etc/docker/daemon.json <<'EOF'
+{
+  "registry-mirrors": [
+    "https://docker.m.daocloud.io",
+    "https://docker.1ms.run",
+    "https://docker.1panel.live"
+  ]
+}
+EOF
 # plasma-meta 会带入 plasma-login-manager，这里明确改用 SDDM（WhiteSur 登录主题基于 SDDM）
 systemctl disable plasma-login-manager.service >/dev/null 2>&1 || true
 systemctl enable sddm.service >/dev/null 2>&1 || gg_die "启用 sddm.service 失败"

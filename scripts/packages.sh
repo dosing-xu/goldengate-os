@@ -138,6 +138,9 @@ python-gobject
 python-cairo
 gtk3
 appmenu-gtk-module
+docker
+docker-compose
+docker-buildx
 archlinux-appstream-data
 tar
 pacman-contrib
