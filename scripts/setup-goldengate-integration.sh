@@ -36,6 +36,8 @@ install -Dm755 "$SRC/scripts/goldengate-appearance" /usr/local/bin/goldengate-ap
 install -Dm755 "$SRC/scripts/goldengate-dock" /usr/local/bin/goldengate-dock
 install -Dm644 "$SRC/assets/icons/orange.svg" /usr/share/goldengate/orange.svg
 install -Dm644 "$SRC/assets/icons/orange.svg" /usr/share/icons/hicolor/scalable/apps/goldengate-apple.svg
+install -Dm644 "$SRC/assets/icons/launchpad.svg" /usr/share/goldengate/launchpad.svg
+install -Dm644 "$SRC/assets/icons/launchpad.svg" /usr/share/icons/hicolor/scalable/apps/goldengate-launchpad.svg
 install -d /usr/share/wallpapers/GoldenGate
 install -m644 "$SRC"/assets/wallpapers/wallpaper-0[1-7]-*.png /usr/share/wallpapers/GoldenGate/
 if [[ -f "$SRC/assets/photos/widget-flowers.png" ]]; then

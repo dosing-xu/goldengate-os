@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "GoldenGate OS"
+            }
+        ],
+        "Category": "Application Launchers",
+        "Description": "macOS Launchpad 风格启动台：全屏搜索与应用网格，浏览并启动全部应用程序",
+        "Icon": "goldengate-launchpad",
+        "Id": "org.goldengate.launchpad",
+        "License": "GPL-2.0+",
+        "Name": "GoldenGate 启动台",
+        "Name[en]": "GoldenGate Launchpad",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-MainScript": "ui/main.qml"
+}

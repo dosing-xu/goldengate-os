@@ -24,6 +24,8 @@ for w in wallpaper-01-golden-gate-dawn.png wallpaper-02-liquid-glass-flow.png \
 done
 [[ -s assets/icons/orange.svg ]] && ok "assets/icons/orange.svg（橙子 Logo）" || fail "缺少 orange.svg"
 grep -q '#FFA223' assets/icons/orange.svg && ok "orange.svg 为橙色橙子" || fail "orange.svg 颜色不正确"
+[[ -s assets/icons/launchpad.svg ]] && ok "assets/icons/launchpad.svg（macOS 启动台图标）" || fail "缺少 launchpad.svg"
+grep -q '32D74B\|FFD60A\|FF453A\|BF5AF2\|0A84FF' assets/icons/launchpad.svg && ok "launchpad.svg 为 3×3 彩色圆角块" || fail "launchpad.svg 内容不正确"
 [[ ! -e assets/icons/apple.svg ]] && ok "已移除苹果 Logo 素材" || fail "apple.svg 仍存在"
 [[ -s assets/icons/avatar.png ]] && ok "assets/icons/avatar.png" || fail "缺少 avatar.png"
 for f in third_party/aurora/NOTICE.md third_party/aurora/LICENSE third_party/aurora/UPSTREAM.md; do
@@ -74,7 +76,8 @@ for pat in '程序坞' 'QQC2.Slider' 'goldengate-dock get' 'goldengate-dock set 
 done
 grep -q 'dock.hiding = dockAutohide ? "autohide" : "none"' scripts/layout.js && ok "layout.js 自动隐藏使用 autohide" || fail "layout.js 自动隐藏模式不对"
 for pat in 'org.goldengate.menubar' 'org.goldengate.status' 'org.goldengate.widgets' \
-           'org.kde.plasma.icontasks' 'org.goldengate.dockseparator' 'preferred://browser' 'addWidget("org.goldengate.widgets"'; do
+           'org.kde.plasma.icontasks' 'org.goldengate.dockseparator' 'preferred://browser' 'addWidget("org.goldengate.widgets"' \
+           'org.goldengate.launchpad'; do
   grep -q "$pat" scripts/layout.js && ok "layout.js 含 $pat" || fail "layout.js 缺少 $pat"
 done
 for f in assets/plasmoids/org.goldengate.*/metadata.json; do

@@ -12,6 +12,8 @@ MARKER="${XDG_CONFIG_HOME:-$HOME/.config}/goldengate/provisioned"
 SHARE="${GOLDENGATE_SHARE:-/usr/local/share/goldengate}"
 WALLPAPER="/usr/share/wallpapers/GoldenGate/wallpaper-06-golden-gate-dark.png"
 ORANGE="/usr/share/goldengate/orange.svg"
+LAUNCHPAD="$SHARE/icons/launchpad.svg"
+[[ -f "$LAUNCHPAD" ]] || LAUNCHPAD="/usr/share/goldengate/launchpad.svg"
 KW="$(command -v kwriteconfig6 || true)"
 
 exec >>"$LOG" 2>&1
@@ -62,6 +64,11 @@ done
 if [[ -f "$ORANGE" ]]; then
   for d in "${ICON_DIRS[@]}"; do
     mkdir -p "$d" && cp -f "$ORANGE" "$d/goldengate-apple.svg"
+  done
+fi
+if [[ -f "$LAUNCHPAD" ]]; then
+  for d in "${ICON_DIRS[@]}"; do
+    mkdir -p "$d" && cp -f "$LAUNCHPAD" "$d/goldengate-launchpad.svg"
   done
 fi
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then

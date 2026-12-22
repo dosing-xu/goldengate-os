@@ -187,6 +187,7 @@ install_payload_root() {
   # 菜单栏启动器图标（原创橙子 Logo，hicolor 供所有图标主题继承）
   mkdir -p /usr/share/icons/hicolor/scalable/apps
   cp -f "$SHARE/icons/orange.svg" /usr/share/icons/hicolor/scalable/apps/goldengate-apple.svg
+  cp -f "$SHARE/icons/launchpad.svg" /usr/share/icons/hicolor/scalable/apps/goldengate-launchpad.svg
   if command -v gtk-update-icon-cache >/dev/null 2>&1; then
     gtk-update-icon-cache -q -t /usr/share/icons/hicolor >/dev/null 2>&1 || true
   fi
