@@ -54,6 +54,7 @@ fi
 echo "[Goldengate] 安装初始化脚本、橙子素材与壁纸"
 install -Dm755 "$SRC/scripts/goldengate-provision" /usr/local/bin/goldengate-provision
 install -Dm755 "$SRC/scripts/goldengate-perftier" /usr/local/bin/goldengate-perftier
+install -Dm755 "$SRC/scripts/goldengate-system-tune" /usr/local/bin/goldengate-system-tune
 install -Dm644 "$SRC/assets/icons/orange.svg" /usr/share/goldengate/orange.svg
 install -d /usr/share/wallpapers/GoldenGate
 install -m644 "$SRC"/assets/wallpapers/wallpaper-0[1-7]-*.png /usr/share/wallpapers/GoldenGate/
@@ -108,5 +109,26 @@ echo "KWIN_DRM_NO_DIRECT_SCANOUT=1"
 echo "KWIN_DRM_DISABLE_TRIPLE_BUFFERING=1"
 GENEOF
 chmod 755 /usr/lib/systemd/user-environment-generators/90-goldengate-vm-kwin
+
+# Aurora 上游实测过的内存 / THP / zram 调优（不启用 scx 调度器，保持镜像轻量）
+# 这些文件在 Live 和装到硬盘后的系统都会随开机自动应用；provision 中还会运行时补一次 sysctl。
+AURORA_PERF="/usr/share/aurora/performance/system"
+echo "[Goldengate] 写入内存 / THP / zram 调优配置"
+install -d /etc/systemd/zram-generator.conf.d /etc/sysctl.d /etc/tmpfiles.d /etc/udev/rules.d
+cat >/etc/systemd/zram-generator.conf.d/00-goldengate-zram.conf <<'ZRAMEOF'
+# GoldenGate OS — zram 基础配置（压缩算法由 Aurora 调优覆盖为 lz4）
+[zram0]
+zram-size = min(ram / 2, 8192)
+swap-priority = 100
+fs-type = swap
+ZRAMEOF
+if [[ -f "$AURORA_PERF/90-aurora-zram.conf" ]]; then
+  install -m644 "$AURORA_PERF/90-aurora-zram.conf" /etc/systemd/zram-generator.conf.d/90-aurora-zram.conf
+  install -m644 "$AURORA_PERF/thp.conf" /etc/tmpfiles.d/99-goldengate-thp.conf
+  install -m644 "$AURORA_PERF/99-aurora-memory.conf" /etc/sysctl.d/99-goldengate-memory.conf
+  install -m644 "$AURORA_PERF/99-zram-swappiness.rules" /etc/udev/rules.d/99-goldengate-zram-swappiness.rules
+else
+  echo "[Goldengate] 警告: 未找到 $AURORA_PERF，跳过 Aurora 系统级调优文件"
+fi
 
 echo "[Goldengate] Aurora 集成文件已就绪（首次登录由 goldengate-provision 应用桌面）"

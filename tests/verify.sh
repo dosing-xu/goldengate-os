@@ -32,21 +32,88 @@ done
 grep -q 'based on Aurora by xt0n1' third_party/aurora/UPSTREAM.md && ok "UPSTREAM.md 声明 based on Aurora by xt0n1" || fail "UPSTREAM.md 缺少归属声明"
 
 echo "== 3. v2 核心脚本"
-for f in scripts/fetch-aurora.sh scripts/goldengate-provision scripts/goldengate-perftier scripts/setup-goldengate-integration.sh; do
+for f in scripts/fetch-aurora.sh scripts/goldengate-provision scripts/goldengate-perftier scripts/goldengate-system-tune scripts/setup-goldengate-integration.sh; do
   [[ -s "$f" && -x "$f" || "$f" == scripts/fetch-aurora.sh && -s "$f" ]] && ok "$f" || fail "缺少或不可执行: $f"
 done
 for pat in '1.5.2-1' '6011d7843ddc749c7aea60398c0b3daacd38b7c9afa1584260bfb3b471270f64' 'UPSTREAM.md'; do
   grep -q "$pat" scripts/fetch-aurora.sh && ok "fetch-aurora.sh 含 $pat" || fail "fetch-aurora.sh 缺少 $pat"
 done
-for pat in 'goldengate-orange' 'install.sh" --yes' 'goldengate-perftier auto' 'provisioned' 'fcitx5'; do
+for pat in 'goldengate-orange' 'install.sh" --yes' 'goldengate-perftier auto' 'goldengate-system-tune' 'provisioned' 'fcitx5'; do
   grep -q "$pat" scripts/goldengate-provision && ok "goldengate-provision 含 $pat" || fail "goldengate-provision 缺少 $pat"
 done
-for pat in 'auto|full|balanced|low|status' 'lspci' 'LatencyPolicy' 'AnimationDurationFactor' 'baloofilerc' 'Indexing-Enabled'; do
+for pat in 'auto|full|balanced|low|status' 'lspci' 'LatencyPolicy' 'AnimationDurationFactor' 'baloofilerc' 'Indexing-Enabled' \
+           'kscreen-doctor' 'nouveau' 'profile_values' 'wobblywindows' 'translucency' 'loadedEffects' 'balooctl6'; do
   grep -Eq "$pat" scripts/goldengate-perftier && ok "goldengate-perftier 含 $pat" || fail "goldengate-perftier 缺少 $pat"
 done
 grep -q 'aurora-theme.pkg.tar.zst' scripts/setup-goldengate-integration.sh && ok "集成脚本安装 aurora-theme 本地包" || fail "集成脚本未安装 aurora-theme"
 grep -q '90-goldengate-vm-kwin' scripts/setup-goldengate-integration.sh && ok "仅虚拟机注入 KWin 兼容参数" || fail "缺少虚拟机 KWin 兼容生成器"
 grep -q 'sed -i.*CheckSpace' scripts/setup-goldengate-integration.sh && ok "Aurora 包安装跳过全盘剩余空间检查" || fail "缺少 CheckSpace 兼容处理"
+for pat in '00-goldengate-zram.conf' '90-aurora-zram.conf' '99-goldengate-thp.conf' '99-goldengate-memory.conf' '99-goldengate-zram-swappiness.rules' 'goldengate-system-tune'; do
+  grep -q "$pat" scripts/setup-goldengate-integration.sh && ok "系统调优集成含 $pat" || fail "系统调优集成缺少 $pat"
+done
+
+echo "== 3b. perftier 自适应分档逻辑自测"
+TMP_GG="$(mktemp -d)"
+trap 'rm -rf "$TMP_GG"' EXIT
+mkdir -p "$TMP_GG/nouveau4k" "$TMP_GG/nvidia1080p" "$TMP_GG/nvidia4k" "$TMP_GG/bin" "$TMP_GG/home"
+cat >"$TMP_GG/nouveau4k/lspci" <<'FAKE'
+#!/bin/sh
+if [ "${1:-}" = "-k" ]; then
+  echo "01:00.0 VGA compatible controller: NVIDIA Corporation GP107 [GeForce GTX 1050 Ti]"
+  echo "	Kernel driver in use: nouveau"
+else
+  echo "01:00.0 VGA compatible controller: NVIDIA Corporation GP107 [GeForce GTX 1050 Ti]"
+fi
+FAKE
+cat >"$TMP_GG/nouveau4k/kscreen-doctor" <<'FAKE'
+#!/bin/sh
+printf 'Output: 1 DP-1\n\tModes: 1:3840x2160@60*! 2:1920x1080@60\n\tGeometry: 0,0 3840x2160\n'
+FAKE
+cp "$TMP_GG/nouveau4k/lspci" "$TMP_GG/nvidia1080p/lspci"
+sed -i 's/nouveau/nvidia/' "$TMP_GG/nvidia1080p/lspci"
+cat >"$TMP_GG/nvidia1080p/nvidia-smi" <<'FAKE'
+#!/bin/sh
+if [ "${1:-}" = "-L" ]; then echo "GPU 0: NVIDIA GeForce GTX 1050 Ti"; fi
+FAKE
+cat >"$TMP_GG/nvidia1080p/kscreen-doctor" <<'FAKE'
+#!/bin/sh
+printf 'Output: 1 DP-1\n\tModes: 1:1920x1080@60*! 2:3840x2160@60\n\tGeometry: 0,0 1920x1080\n'
+FAKE
+cp "$TMP_GG/nvidia1080p/nvidia-smi" "$TMP_GG/nvidia4k/nvidia-smi"
+cp "$TMP_GG/nvidia1080p/kscreen-doctor" "$TMP_GG/nvidia4k/kscreen-doctor"
+sed -i 's/1920x1080@60\*!/3840x2160@60*!/; s/Geometry: 0,0 1920x1080/Geometry: 0,0 3840x2160/' "$TMP_GG/nvidia4k/kscreen-doctor"
+cat >"$TMP_GG/nvidia4k/lspci" <<'FAKE'
+#!/bin/sh
+echo "01:00.0 VGA compatible controller: NVIDIA Corporation GP107 [GeForce GTX 1050 Ti]"
+FAKE
+cat >"$TMP_GG/bin/kwriteconfig6" <<'FAKE'
+#!/bin/sh
+printf '%s\n' "$*" >>"$GG_KW_LOG"
+FAKE
+chmod +x "$TMP_GG"/*/*
+run_tier() { PATH="$TMP_GG/$1:$PATH" bash -c 'source scripts/goldengate-perftier; detect_tier'; }
+got="$(run_tier nouveau4k)"
+[[ "$got" == "low" ]] && ok "GTX 1050 Ti + nouveau + 4K → low" || fail "nouveau 4K 分档错误: $got"
+got="$(run_tier nvidia1080p)"
+[[ "$got" == "balanced" ]] && ok "GTX 1050 Ti + NVIDIA 驱动 + 1080P → balanced" || fail "NVIDIA 1080P 分档错误: $got"
+got="$(run_tier nvidia4k)"
+[[ "$got" == "balanced" ]] && ok "GTX 1050 Ti + NVIDIA 驱动 + 4K → balanced" || fail "NVIDIA 4K 分档错误: $got"
+got="$(PATH="$TMP_GG/nvidia4k:$PATH" bash -c 'source scripts/goldengate-perftier; profile_values balanced 1')"
+[[ "$got" == "6 1 125 1 smooth" ]] && ok "4K balanced 参数为 6/1/125/1" || fail "4K balanced 参数错误: $got"
+got="$(PATH="$TMP_GG/nvidia4k:$PATH" bash -c 'source scripts/goldengate-perftier; profile_values low 1')"
+[[ "$got" == "3 0 110 0.5 fast" ]] && ok "4K low 参数为 3/0/110/0.5" || fail "4K low 参数错误: $got"
+GG_KW_LOG="$TMP_GG/kw.log" HOME="$TMP_GG/home" XDG_CONFIG_HOME="$TMP_GG/home/.config" \
+  PATH="$TMP_GG/nouveau4k:$TMP_GG/bin:$PATH" \
+  bash -c 'source scripts/goldengate-perftier; apply_tier "$(detect_tier)"' >/dev/null
+if [[ "$(cat "$TMP_GG/home/.config/goldengate/perftier" 2>/dev/null)" == "low" ]] \
+   && grep -q 'BlurStrength 3' "$TMP_GG/kw.log" \
+   && grep -q 'AnimationDurationFactor 0.5' "$TMP_GG/kw.log" \
+   && grep -q 'wobblywindowsEnabled false' "$TMP_GG/kw.log" \
+   && grep -q 'translucencyEnabled false' "$TMP_GG/kw.log"; then
+  ok "apply_tier 写入低档参数与特效开关"
+else
+  fail "apply_tier 写入结果不符合预期"
+fi
 
 echo "== 4. v2 主镜像不再合并大型国产应用"
 for pkg in wps-office linuxqq wechat-universal-bwrap wechat-bin; do
@@ -108,7 +175,7 @@ grep -q 'Current=breeze' iso/profile/airootfs/etc/sddm.conf.d/10-goldengate-live
 [[ ! -e iso/profile/airootfs/etc/systemd/system/getty@tty1.service.d/autologin.conf ]] && ok "已移除 tty1 root 自动登录" || fail "tty1 自动登录仍存在"
 
 echo "== 8. 软件包清单关键项"
-for pkg in plasma-meta sddm firefox fcitx5 fcitx5-chinese-addons fcitx5-configtool fcitx5-gtk fcitx5-qt ksshaskpass zram-generator; do
+for pkg in plasma-meta sddm firefox fcitx5 fcitx5-chinese-addons fcitx5-configtool fcitx5-gtk fcitx5-qt ksshaskpass zram-generator pciutils kscreen; do
   pkgs="$( source scripts/packages.sh; gg_package_list live; gg_package_list target )"
   grep -qx "$pkg" <<<"$pkgs" && ok "软件包: $pkg" || fail "软件包缺失: $pkg"
 done

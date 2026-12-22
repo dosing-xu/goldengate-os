@@ -1,66 +1,261 @@
 #!/usr/bin/env bash
-# GoldenGate OS 2.0 — 仿 macOS 桌面的性能档位（4K / 1050 Ti 友好）
+# GoldenGate OS 2.0 — 仿 macOS 桌面性能档位（GPU + 驱动 + 分辨率自适应）
 # 用法: goldengate-perftier [auto|full|balanced|low|status]
 set -euo pipefail
 
 CFG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/goldengate"
 CFG="$CFG_DIR/perftier"
 KW="$(command -v kwriteconfig6 || command -v kwriteconfig5 || true)"
+KR="$(command -v kreadconfig6 || command -v kreadconfig5 || true)"
 
 gpu_name() {
+  local line=""
   if command -v lspci >/dev/null 2>&1; then
-    lspci 2>/dev/null | grep -Ei 'vga|3d|display' | head -n 3 | tr '\n' ' '
+    line="$(lspci 2>/dev/null | grep -Ei 'vga|3d|display' | head -n 3 | tr '\n' ' ' || true)"
+  fi
+  if [[ -z "$line" ]] && command -v nvidia-smi >/dev/null 2>&1; then
+    line="$(timeout 3 nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | head -n 2 | tr '\n' ' ' || true)"
+  fi
+  printf '%s' "$line"
+}
+
+driver_name() {
+  if [[ -r /proc/driver/nvidia/version ]] || \
+     { command -v nvidia-smi >/dev/null 2>&1 && timeout 3 nvidia-smi -L >/dev/null 2>&1; }; then
+    echo nvidia
+    return 0
+  fi
+  local k=""
+  if command -v lspci >/dev/null 2>&1; then
+    k="$(lspci -k 2>/dev/null | grep -Ei 'Kernel driver in use|Kernel modules' | tr '\n' ' ' || true)"
+  fi
+  if grep -qi 'nouveau' <<<"$k"; then
+    echo nouveau
+  elif grep -qi 'amdgpu' <<<"$k"; then
+    echo amdgpu
+  elif grep -qiE 'i915|xe' <<<"$k"; then
+    echo intel
+  elif grep -qiE 'vmwgfx|virtio|qxl|bochs|vboxvideo' <<<"$k"; then
+    echo virtual
+  else
+    echo unknown
+  fi
+}
+
+driver_label() {
+  case "$(driver_name)" in
+    nvidia)  echo "NVIDIA 闭源驱动" ;;
+    nouveau) echo "nouveau 开源驱动" ;;
+    amdgpu)  echo "AMD amdgpu 开源驱动" ;;
+    intel)   echo "Intel 开源驱动" ;;
+    virtual) echo "虚拟机显卡驱动" ;;
+    *)       echo "未知/其他驱动" ;;
+  esac
+}
+
+screen_resolution() {
+  local out="" tok line w h max_area=0 best=""
+  if command -v kscreen-doctor >/dev/null 2>&1; then
+    out="$(timeout 3 kscreen-doctor -o 2>/dev/null | sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' || true)"
+    # 当前启用的模式带 *，优先按原生分辨率判断是否 4K（KDE 缩放不影响该模式字符串）
+    while IFS= read -r tok; do
+      if [[ "$tok" =~ ([0-9]{3,5})x([0-9]{3,5})@ ]]; then
+        w="${BASH_REMATCH[1]}"; h="${BASH_REMATCH[2]}"
+        if (( w * h > max_area )); then max_area=$((w * h)); best="${w}x${h}"; fi
+      fi
+    done < <(printf '%s\n' "$out" | grep -oE '[0-9]{3,5}x[0-9]{3,5}@[0-9.]+[^[:space:]]*\*' || true)
+    if [[ -n "$best" ]]; then printf '%s' "$best"; return 0; fi
+    while IFS= read -r line; do
+      if [[ "$line" =~ Geometry:[[:space:]]*[0-9-]+,[0-9-]+[[:space:]]+([0-9]{3,5})x([0-9]{3,5}) ]]; then
+        w="${BASH_REMATCH[1]}"; h="${BASH_REMATCH[2]}"
+        if (( w * h > max_area )); then max_area=$((w * h)); best="${w}x${h}"; fi
+      fi
+    done < <(printf '%s\n' "$out")
+    if [[ -n "$best" ]]; then printf '%s' "$best"; return 0; fi
+  fi
+  if command -v xrandr >/dev/null 2>&1; then
+    while IFS= read -r tok; do
+      if [[ "$tok" =~ ([0-9]{3,5})x([0-9]{3,5}) ]]; then
+        w="${BASH_REMATCH[1]}"; h="${BASH_REMATCH[2]}"
+        if (( w * h > max_area )); then max_area=$((w * h)); best="${w}x${h}"; fi
+      fi
+    done < <(timeout 3 xrandr --current 2>/dev/null | awk '/^[[:space:]]+[0-9]+x[0-9]+/ && /\*/ {print $1}' || true)
+    if [[ -n "$best" ]]; then printf '%s' "$best"; return 0; fi
+  fi
+  return 1
+}
+
+is_uhd() {
+  local res w h
+  res="$(screen_resolution || true)"
+  [[ -n "$res" ]] || return 1
+  w="${res%x*}"
+  h="${res#*x}"
+  (( w >= 3200 && h >= 1800 ))
+}
+
+gpu_class() {
+  local gpu
+  gpu="$(gpu_name)"
+  if grep -qiE 'GTX 10[0-9]{2}|GT 10[0-9]{2}|Pascal|Quadro P|TITAN X|Tesla P' <<<"$gpu"; then
+    echo pascal
+  elif grep -qiE 'RTX|Radeon RX (6|7|8|9)[0-9]{3}|Arc [AB][0-9]{3}' <<<"$gpu"; then
+    echo modern
+  else
+    echo basic
   fi
 }
 
 detect_tier() {
-  local gpu
-  gpu="$(gpu_name)"
-  # 1050 Ti / GTX 10 / Pascal / Maxwell / Volta：4K 用中档模糊，避免老卡在 Wayland 下掉帧
-  if grep -qiE 'GTX 10[0-9]{2}|GT 10[0-9]{2}|Pascal|Quadro P|TITAN X|Tesla P|GTX 9[0-9]{2}|GTX 7[0-9]{2}' <<<"$gpu"; then
-    echo balanced
-  # RTX / RX 6000+ / Arc：全特效档（4K 高刷仍建议按需降档）
-  elif grep -qiE 'RTX|Radeon RX (6|7|8|9)[0-9]{3}|Arc [AB][0-9]{3}' <<<"$gpu"; then
+  local cls drv uhd=0
+  cls="$(gpu_class)"
+  drv="$(driver_name)"
+  if is_uhd; then uhd=1; fi
+  if [[ "$cls" == "modern" ]]; then
     echo full
-  # 虚拟机显卡 / 核显 / 未知：中档，保证 Live 与办公流畅
+  elif [[ "$cls" == "pascal" ]]; then
+    # GTX 1050 Ti 等 Pascal：闭源 NVIDIA 驱动可在 4K 用中档玻璃；
+    # nouveau 的 3D/合成能力较弱，4K 自动降到 low，避免一上来就掉帧。
+    if [[ "$drv" != "nvidia" && "$uhd" -eq 1 ]]; then
+      echo low
+    else
+      echo balanced
+    fi
   else
     echo balanced
   fi
 }
 
-apply_tier() {
-  local tier="$1" strength noise sat anim
-  case "$tier" in
-    full)     strength=16; noise=4; sat=150; anim=1 ;;
-    balanced) strength=8;  noise=2; sat=130; anim=1 ;;
-    low)      strength=4;  noise=1; sat=110; anim=0.5 ;;
-    *) echo "goldengate-perftier: 未知档位 $tier（auto|full|balanced|low|status）" >&2; exit 2 ;;
+# 输出: BlurStrength NoiseStrength Saturation AnimationDurationFactor aurora_animations
+profile_values() {
+  local tier="$1" uhd="${2:-0}"
+  case "$tier:$uhd" in
+    full:1)     echo "12 3 140 1 smooth" ;;
+    full:0)     echo "16 4 150 1 smooth" ;;
+    balanced:1) echo "6 1 125 1 smooth" ;;
+    balanced:0) echo "8 2 130 1 smooth" ;;
+    low:1)      echo "3 0 110 0.5 fast" ;;
+    low:0)      echo "4 1 110 0.5 fast" ;;
+    *)          return 1 ;;
   esac
-  mkdir -p "$CFG_DIR"
-  printf '%s\n' "$tier" >"$CFG"
-  if [[ -n "$KW" ]]; then
-    "$KW" --file kwinrc --group Plugins --key blurEnabled true
-    "$KW" --file kwinrc --group Effect-blur --key BlurStrength "$strength"
-    "$KW" --file kwinrc --group Effect-blur --key NoiseStrength "$noise"
-    "$KW" --file kwinrc --group Effect-blur --key Saturation "$sat"
-    "$KW" --file kwinrc --group Compositing --key LatencyPolicy Low
-    "$KW" --file kdeglobals --group KDE --key AnimationDurationFactor "$anim"
-    "$KW" --file baloofilerc --group Basic --key Indexing-Enabled false
-  fi
-  if command -v qdbus6 >/dev/null 2>&1; then
-    timeout 5 qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
-  fi
-  echo "GoldenGate 性能档位: $tier (blur=$strength, noise=$noise, saturation=$sat, animation=$anim)"
 }
 
-case "${1:-auto}" in
-  auto) apply_tier "$(detect_tier)" ;;
-  status)
-    printf '当前档位: %s\n' "$(cat "$CFG" 2>/dev/null || echo '未设置（默认 balanced）')"
-    printf '检测显卡: %s\n' "$(gpu_name)"
-    printf '推荐档位: %s\n' "$(detect_tier)"
-    ;;
-  full|balanced|low) apply_tier "$1" ;;
-  -h|--help|help) sed -n '2,5p' "$0" ;;
-  *) echo "用法: goldengate-perftier [auto|full|balanced|low|status]" >&2; exit 2 ;;
-esac
+apply_runtime() {
+  local tool loaded eff
+  tool="$(command -v qdbus6 || command -v qdbus || true)"
+  [[ -n "$tool" ]] || return 0
+  timeout 4 "$tool" org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
+  loaded="$(timeout 4 "$tool" org.kde.KWin /Effects org.kde.kwin.Effects.loadedEffects 2>/dev/null | tr ',\n' '  ' || true)"
+  # KWin 只会重载配置，不会自动卸载已加载的特效；这里显式卸载非必要高耗特效
+  for eff in wobblywindows translucency magiclamp; do
+    if grep -qw "$eff" <<<"$loaded"; then
+      timeout 4 "$tool" org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect "$eff" >/dev/null 2>&1 || true
+    fi
+  done
+  # 动画时长会被特效在加载时缓存，逐个 reconfigureEffect 才会立即按新速度生效
+  if [[ -n "$loaded" ]]; then
+    for eff in $loaded; do
+      timeout 4 "$tool" org.kde.KWin /Effects org.kde.kwin.Effects.reconfigureEffect "$eff" >/dev/null 2>&1 || true
+    done
+  fi
+}
+
+apply_tier() {
+  local tier="$1" uhd=0 strength noise sat anim aurora_anim
+  if ! read -r strength noise sat anim aurora_anim < <(profile_values "$tier" 0); then
+    echo "goldengate-perftier: 未知档位 $tier（auto|full|balanced|low|status）" >&2
+    exit 2
+  fi
+  if is_uhd; then uhd=1; fi
+  read -r strength noise sat anim aurora_anim < <(profile_values "$tier" "$uhd")
+  [[ -n "$KW" ]] || { echo "goldengate-perftier: 找不到 kwriteconfig6" >&2; exit 1; }
+  mkdir -p "$CFG_DIR"
+  printf '%s\n' "$tier" >"$CFG"
+  "$KW" --file kwinrc --group Plugins --key blurEnabled true
+  "$KW" --file kwinrc --group Effect-blur --key BlurStrength "$strength"
+  "$KW" --file kwinrc --group Effect-blur --key NoiseStrength "$noise"
+  "$KW" --file kwinrc --group Effect-blur --key Saturation "$sat"
+  # 关掉与 macOS 观感无关、且合成开销高的附加特效；保留 Aurora Motion 与菜单滑动
+  for eff in wobblywindows translucency magiclamp scale squash; do
+    "$KW" --file kwinrc --group Plugins --key "${eff}Enabled" false
+  done
+  "$KW" --file kwinrc --group Compositing --key LatencyPolicy Low
+  "$KW" --notify --file kdeglobals --group KDE --key AnimationDurationFactor "$anim"
+  "$KW" --file baloofilerc --group Basic --key Indexing-Enabled false
+  local aurora_conf="${XDG_CONFIG_HOME:-$HOME/.config}/aurora/aurora.conf"
+  if [[ -f "$aurora_conf" ]]; then
+    "$KW" --file "$aurora_conf" --group look --key animations "$aurora_anim" || true
+  fi
+  # 关闭 Baloo 索引并停止正在运行的后台索引进程
+  if command -v balooctl6 >/dev/null 2>&1; then
+    timeout 8 balooctl6 disable >/dev/null 2>&1 || true
+  elif command -v balooctl >/dev/null 2>&1; then
+    timeout 8 balooctl disable >/dev/null 2>&1 || true
+  fi
+  apply_runtime
+  echo "GoldenGate 性能档位: $tier (4K=$uhd, blur=$strength, noise=$noise, saturation=$sat, animation=$anim)"
+}
+
+print_status() {
+  local tier drv cls rec res uhd=0 blur noise sat anim rec_line
+  tier="$(cat "$CFG" 2>/dev/null || true)"
+  drv="$(driver_name)"
+  cls="$(gpu_class)"
+  rec="$(detect_tier)"
+  res="$(screen_resolution || true)"
+  if is_uhd; then uhd=1; fi
+  rec_line="$(profile_values "$rec" "$uhd")"
+  printf '当前档位: %s\n' "${tier:-未设置（默认 balanced）}"
+  printf '检测显卡: %s\n' "$(gpu_name | sed 's/[[:space:]]*$//')"
+  printf '当前驱动: %s (%s)\n' "$(driver_label)" "$drv"
+  if [[ -n "$res" ]]; then
+    if [[ "$uhd" -eq 1 ]]; then
+      printf '当前分辨率: %s（4K 适配已启用）\n' "$res"
+    else
+      printf '当前分辨率: %s（非 4K）\n' "$res"
+    fi
+  else
+    printf '当前分辨率: 未知（按非 4K 档处理）\n'
+  fi
+  printf '推荐档位: %s（blur=%s, noise=%s, saturation=%s, animation=%s）\n' \
+    "$rec" $rec_line
+  if [[ -n "$KR" ]]; then
+    blur="$("$KR" --file kwinrc --group Effect-blur --key BlurStrength 2>/dev/null || true)"
+    noise="$("$KR" --file kwinrc --group Effect-blur --key NoiseStrength 2>/dev/null || true)"
+    sat="$("$KR" --file kwinrc --group Effect-blur --key Saturation 2>/dev/null || true)"
+    anim="$("$KR" --file kdeglobals --group KDE --key AnimationDurationFactor 2>/dev/null || true)"
+    printf '当前生效: blur=%s noise=%s saturation=%s animation=%s\n' \
+      "${blur:-未设置}" "${noise:-未设置}" "${sat:-未设置}" "${anim:-未设置}"
+  fi
+  if [[ "$cls" == "pascal" && "$drv" == "nouveau" ]]; then
+    echo "提示: 检测到 Pascal 显卡正在使用 nouveau 开源驱动；4K 下会自动降到 low 档。安装 NVIDIA 580xx 驱动后可恢复 balanced。"
+  elif [[ "$cls" == "pascal" && "$drv" != "nvidia" ]]; then
+    echo "提示: 未检测到 NVIDIA 闭源驱动；GTX 1050 Ti 建议安装 580xx 遗留驱动以发挥 4K 性能。"
+  fi
+}
+
+usage() {
+  cat <<'EOF'
+GoldenGate OS 2.0 — 桌面性能档位（GPU + 驱动 + 分辨率自适应）
+用法: goldengate-perftier [auto|full|balanced|low|status]
+  auto      按显卡、驱动和分辨率自动选择并立即应用
+  full      现代独立显卡全特效（4K 自动降低模糊）
+  balanced  GTX 1050 Ti（NVIDIA 驱动）/ 核显 / 虚拟机中档
+  low       nouveau 1050 Ti 4K 或老旧设备轻量档
+  status    查看显卡、驱动、分辨率、推荐档与当前生效参数
+EOF
+}
+
+main() {
+  case "${1:-auto}" in
+    auto) apply_tier "$(detect_tier)" ;;
+    status) print_status ;;
+    full|balanced|low) apply_tier "$1" ;;
+    -h|--help|help) usage ;;
+    *) echo "用法: goldengate-perftier [auto|full|balanced|low|status]" >&2; exit 2 ;;
+  esac
+}
+
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main "$@"
+fi

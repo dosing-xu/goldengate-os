@@ -20,6 +20,7 @@ sof-firmware
 bluez
 bluez-utils
 plasma-meta
+kscreen
 sddm
 sddm-kcm
 ksshaskpass
@@ -84,6 +85,7 @@ unzip
 zip
 7zip
 htop
+pciutils
 bash-completion
 # ---- Aurora 1.5.2 依赖（与上游 PKGBUILD 对齐）----
 qt6-base

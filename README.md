@@ -12,7 +12,7 @@
 | 桌面层 | WhiteSur + MacTahoe 主题拼装 | **Aurora 1.5.2** 液态玻璃桌面（菜单栏 / Dock / 通知 / 应用） |
 | 镜像体积 | 约 5.3 GiB（内置 WPS + 微信 + QQ） | 目标约 **2.5–3 GiB**，三款大应用移出主镜像 |
 | 构建速度 | 需在 CI 编译 AUR 大应用，耗时长 | 不再编译大应用；Aurora 使用固定版本包 + SHA256 |
-| 性能适配 | 固定配置 | `goldengate-perftier` 按显卡自动分档 |
+| 性能适配 | 固定配置 | `goldengate-perftier` 按显卡、驱动、分辨率自动分档，并即时重载 KWin 特效 |
 | 品牌 | 替换部分图标 | 全局橙子 Logo + 橙子壁纸 + 保留 Aurora 归属声明 |
 | 旧版本 | — | 旧 ISO 继续保留在 GitHub Release `iso-latest`，不会覆盖 |
 
@@ -23,10 +23,13 @@
 - **桌面层**：`aurora-theme 1.5.2-1`（预下载并校验 SHA256 后离线安装）
 - **首次登录初始化**：`goldengate-provision` 自动运行 Aurora `install.sh --yes`、设置橙子菜单栏图标/壁纸、配置 fcitx5 中文输入法、关闭空闲自动锁屏、调用性能档位脚本；完成后删除自身自启动项
 - **性能档位**：`goldengate-perftier auto|full|balanced|low|status`
-  - `full`：RTX / RX 6/7/8/9 / Arc 等现代显卡
-  - `balanced`：GTX 10 系（含 GTX 1050 Ti，Pascal 架构）、核显、虚拟机 —— 4K 下设中档液态玻璃，兼顾观感与帧率
-  - `low`：老旧设备，降低模糊与动画开销
-  - 同时关闭 Baloo 文件索引以减少后台磁盘 IO
+  - `full`：RTX / RX 6/7/8/9 / Arc 等现代显卡；4K 下自动把模糊从 16 降到 12
+  - `balanced`：GTX 10 系（含 GTX 1050 Ti，Pascal 架构）配合 NVIDIA 闭源驱动、核显、虚拟机；4K 下采用 `blur=6 / noise=1 / saturation=125 / animation=1`
+  - `low`：Pascal 显卡在 **nouveau 开源驱动 + 4K** 下自动降档，或手动用于老旧设备；4K 下采用 `blur=3 / noise=0 / saturation=110 / animation=0.5`，仍保留轻量液态玻璃
+  - 自动识别 `kscreen-doctor` 当前启用分辨率；关闭 `wobblywindows`、`translucency`、`magiclamp` 等非必要高耗特效，保留 Aurora Motion 与菜单滑动；切换档位时立即卸载/重载特效并刷新动画时长
+  - 关闭 Baloo 文件索引以减少后台磁盘 IO
+- **系统级调优**：写入 Aurora 实测的内存 / THP / zram 配置（lz4 zram、`vm.swappiness=10`、脏页写回上限、THP `defer`）；`goldengate-system-tune` 可在当前会话立即补应用 sysctl / THP，zram 配置在下次启动生效；不启用 `scx_lavd` 调度器以保持镜像轻量
+- **状态诊断**：`goldengate-perftier status` 显示显卡、当前驱动、分辨率、推荐档位和 KWin 实际生效参数；检测到 Pascal 显卡仍走 `nouveau` 时会提示安装 NVIDIA 580xx 驱动
 - **中文环境**：`zh_CN.UTF-8`、中文字体、fcitx5 + 拼音、Firefox 中文包
 - **虚拟化兼容**：仅在虚拟机中通过 systemd 用户环境生成器注入 KWin 稳定性参数，物理机不降级、不关闭三缓冲
 
@@ -53,13 +56,23 @@
 ## 性能说明（GTX 1050 Ti + 4K）
 
 - GTX 1050 Ti 属于 Pascal（GP107），Arch 官方 `nvidia-open` 不支持，需要使用 AUR 的 `nvidia-580xx-dkms` 遗留闭源驱动；Live ISO 默认使用开源 `nouveau`/Mesa 可正常点亮桌面，安装到硬盘后建议按 ArchWiki 安装 580xx 驱动。
-- 4K 2D 桌面、窗口移动和 Aurora 中档液态玻璃在 1050 Ti 上可用；大面积多窗口透明模糊属于 GPU 重负载，`goldengate-perftier auto` 会自动设为 `balanced`。
-- 可随时手动调整：
+- **驱动自适应**：
+  - Live / `nouveau` + 4K：`goldengate-perftier auto` 自动选择 `low` 档，避免开源驱动在 4K 液态玻璃下掉帧。
+  - 安装 NVIDIA 580xx 驱动并重启后：再次运行 `goldengate-perftier auto`，会自动切到 4K `balanced` 档（`blur=6 / noise=1 / saturation=125`）。
+  - 1080P 下无论 `nouveau` 还是 NVIDIA 驱动都使用常规 `balanced`（`8/2/130`）。
+- 可随时手动查看诊断或调整：
 
   ```bash
   goldengate-perftier status
+  goldengate-perftier auto
   sudo -u goldengate goldengate-perftier full
   sudo -u goldengate goldengate-perftier low
+  ```
+
+- 内存 / zram / THP 调优已写入系统；如需在当前会话立即补应用 sysctl：
+
+  ```bash
+  sudo goldengate-system-tune
   ```
 
 ## 国产办公/通讯应用（独立离线应用包）
@@ -101,7 +114,8 @@ iso/profile/           archiso profile（包清单、Live 配置、SDDM）
 scripts/packages.sh    Live / 目标系统软件包清单
 scripts/fetch-aurora.sh           固定版本 Aurora 下载与校验
 scripts/goldengate-provision      首次登录初始化
-scripts/goldengate-perftier       性能档位
+scripts/goldengate-perftier       性能档位（GPU / 驱动 / 分辨率自适应）
+scripts/goldengate-system-tune    当前会话内存/THP 调优补应用
 scripts/setup-goldengate-integration.sh   Live / 目标系统共用集成
 install.sh             硬盘安装器入口
 tests/verify.sh        静态自检（CI 第一步）
