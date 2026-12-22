@@ -135,6 +135,7 @@ dbus
 python
 python-pillow
 python-gobject
+python-cairo
 gtk3
 archlinux-appstream-data
 tar

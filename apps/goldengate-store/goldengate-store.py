@@ -135,10 +135,21 @@ def parse_component(comp):
     summary = pick_lang_any(summaries)
     desc_parts = []
     for d in comp.findall("description"):
-        text = " ".join("".join(p.itertext()).strip() for p in d.iter() if p.tag in ("p", "li"))
-        if not text.strip():
-            text = "".join(d.itertext())
-        desc_parts.append(" ".join(text.split()))
+        zh_parts, def_parts = [], []
+        for el in d:
+            if el.tag not in ("p", "li"):
+                continue
+            t = " ".join("".join(el.itertext()).split())
+            if not t:
+                continue
+            lang = el.get(XML_LANG, "")
+            if lang == "":
+                def_parts.append(t)
+            elif lang.lower().startswith("zh"):
+                zh_parts.append(t)
+        picked = zh_parts or def_parts
+        if picked:
+            desc_parts.append(" ".join(picked))
     desc = "\n".join(x for x in desc_parts if x)
     desktop = ""
     l = comp.find("launchable")
@@ -394,7 +405,7 @@ class StoreWindow(Gtk.Window):
 
         search_wrap = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         search_wrap.set_name("searchwrap")
-        search_icon = Gtk.Label(label="\ud83d\udd0d")
+        search_icon = Gtk.Label(label="⌕")
         search_icon.set_opacity(0.55)
         search_wrap.pack_start(search_icon, False, False, 0)
         self.search_entry = Gtk.Entry()
@@ -533,9 +544,8 @@ class StoreWindow(Gtk.Window):
         self.flowbox.show_all()
         self.toast.hide()
         self.more_button.set_visible(len(self.filtered) > len(subset))
-        self.content.show_all()
-        self.more_button.set_visible(len(self.filtered) > len(subset))
         self.empty_label.set_visible(False)
+        self.more_button.set_visible(len(self.filtered) > len(subset))
 
     def _make_card(self, app):
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
@@ -552,12 +562,12 @@ class StoreWindow(Gtk.Window):
         name.get_style_context().add_class("appname")
         name.set_halign(Gtk.Align.START)
         name.set_ellipsize(Pango.EllipsizeMode.END)
-        name.set_max_width_chars(16)
+        name.set_max_width_chars(26)
         summary = Gtk.Label(label=app["summary"] or app["pkg"])
         summary.get_style_context().add_class("appsum")
         summary.set_halign(Gtk.Align.START)
         summary.set_ellipsize(Pango.EllipsizeMode.END)
-        summary.set_max_width_chars(20)
+        summary.set_max_width_chars(30)
         summary.set_lines(2)
         summary.set_line_wrap(True)
         summary.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
