@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC1111
-# GoldenGate OS — 将 macOS 27 风格布局应用到正在运行的 Plasma 桌面
+# GoldenGate OS — 将 macOS 12 Monterey 风格布局应用到正在运行的 Plasma 桌面
 #
 # 用法:
 #   goldengate-layout --apply       立即应用（会移除现有面板并重建顶栏 + Dock）
@@ -49,7 +49,7 @@ apply_layout() {
   appearance="$(cat "$CONFIG_DIR/appearance" 2>/dev/null || echo light)"
   wallpaper="$(cat "$CONFIG_DIR/wallpaper" 2>/dev/null || true)"
 
-  # 选定存在的壁纸文件（找不到时回退到 macOS 27 液态玻璃流线壁纸）
+  # 选定存在的壁纸文件（找不到时回退到 macOS 12 Monterey 液态玻璃流线壁纸）
   if [[ -z "$wallpaper" || ! -f "$SHARE/wallpapers/$wallpaper" ]]; then
     if [[ "$appearance" == "dark" ]]; then
       wallpaper="wallpaper-06-golden-gate-dark.png"
@@ -124,7 +124,7 @@ case "${1:---apply}" in
         fi
       else
         sleep 3
-        apply_layout && rm -f "$AUTOSTART_FILE" || log "first-login layout FAILED (可在应用菜单里点“重新应用 macOS 27 布局”)"
+        apply_layout && rm -f "$AUTOSTART_FILE" || log "first-login layout FAILED (可在应用菜单里点“重新应用 macOS 12 Monterey 布局”)"
       fi
     else
       log "first-login: plasmashell 未在超时时间内就绪"
@@ -136,7 +136,7 @@ case "${1:---apply}" in
       exit 1
     fi
     if apply_layout; then
-      echo "已应用 GoldenGate macOS 27 风格布局（顶栏 + 悬浮 Dock）。"
+      echo "已应用 GoldenGate macOS 12 Monterey 风格布局（顶栏 + 悬浮 Dock）。"
     else
       echo "应用布局失败，详见日志：$LOG_FILE" >&2
       exit 1

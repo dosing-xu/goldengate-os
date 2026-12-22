@@ -7,7 +7,7 @@
             }
         ],
         "Category": "Date and Time",
-        "Description": "macOS 27 风格桌面小组件：日历、天气、照片卡片",
+        "Description": "macOS 12 Monterey 风格桌面小组件：日历、天气、照片卡片",
         "Icon": "goldengate-apple",
         "Id": "org.goldengate.widgets",
         "License": "GPL-2.0+",

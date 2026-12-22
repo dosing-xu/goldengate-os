@@ -21,7 +21,7 @@ ROOT_PARTUUID=""
 ESP_PART=""
 ESP_PARTUUID=""
 SRC="/opt/goldengate/src"
-AURORA="/opt/aurora"
+UPSTREAM="/opt/goldengate/upstream"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -37,8 +37,8 @@ while [[ $# -gt 0 ]]; do
     --esp-part) ESP_PART="${2:-}"; shift 2 ;;
     --esp-partuuid) ESP_PARTUUID="${2:-}"; shift 2 ;;
     --src) SRC="${2:?}"; shift 2 ;;
-    --upstream) shift 2 ;;
-    --aurora) AURORA="${2:?}"; shift 2 ;;
+    --upstream) UPSTREAM="${2:?}"; shift 2 ;;
+    --aurora) shift 2 ;; # 兼容旧参数；自研 Shell 不再使用 Aurora
     *) gg_die "chroot-setup: 未知参数 $1" ;;
   esac
 done
@@ -90,14 +90,12 @@ systemctl set-default graphical.target >/dev/null 2>&1 || true
 gg_ok "NetworkManager / bluetooth / sddm 已启用"
 
 # ---- 4. 输入法环境变量（系统级，Wayland 会话生效）----
+# KDE Wayland 下由 KWin 以 text-input 协议拉起 fcitx5；只保留 XMODIFIERS 供 XWayland 旧应用使用，
+# 不设置 GTK_IM_MODULE/QT_IM_MODULE，避免 fcitx5 首次登录弹出“Wayland 诊断”通知遮挡桌面。
 gg_step "[chroot 4/8] 配置 fcitx5 中文输入法环境"
 mkdir -p /etc/environment.d
 cat >/etc/environment.d/10-goldengate-fcitx5.conf <<'EOF'
-GTK_IM_MODULE=fcitx
-QT_IM_MODULE=fcitx
 XMODIFIERS=@im=fcitx
-SDL_IM_MODULE=fcitx
-GLFW_IM_MODULE=ibus
 EOF
 gg_ok "fcitx5 环境变量已写入 /etc/environment.d"
 
@@ -115,7 +113,7 @@ console-mode max
 editor no
 EOF
     cat >/boot/loader/entries/arch.conf <<EOF
-title   GoldenGate OS (Arch Linux, macOS 27 Golden Gate 风格)
+title   GoldenGate OS (Arch Linux, macOS 12 Monterey 风格自研桌面)
 linux   /vmlinuz-linux
 initrd  /initramfs-linux.img
 options root=PARTUUID=${ROOT_PARTUUID} rw rootfstype=ext4 quiet loglevel=3
@@ -174,11 +172,11 @@ if compgen -G "/opt/goldengate/aurpkgs/*.pkg.tar.zst" >/dev/null; then
   gg_ok "WPS Office / 微信 / QQ 已安装并设为 Office 文档默认应用"
 fi
 
-# ---- 6. 安装 Aurora 桌面包与首次登录初始化 ----
-gg_step "[chroot 6/8] 安装 Aurora 桌面层并配置首次登录初始化"
+# ---- 6. 安装自研 GoldenGate Shell 与首次登录初始化 ----
+gg_step "[chroot 6/8] 安装自研 GoldenGate Shell 并配置首次登录初始化"
 bash "$SRC/scripts/setup-goldengate-integration.sh" \
-  --user "$USER_NAME" --home "/home/${USER_NAME}" --src "$SRC" --aurora "$AURORA"
-gg_ok "Aurora 1.5.2 已预置；首次登录自动应用桌面、橙子品牌与性能档位"
+  --user "$USER_NAME" --home "/home/${USER_NAME}" --src "$SRC" --upstream "$UPSTREAM"
+gg_ok "GoldenGate Shell 已预置；首次登录自动应用菜单栏、Dock、小组件与性能档位"
 
 # ---- 7. 常规目录 / 权限收尾 ----
 gg_step "[chroot 7/8] 目录与权限收尾"

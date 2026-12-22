@@ -1,5 +1,5 @@
 // GoldenGate OS — 顶部菜单栏左侧：访达 · 文件 · 编辑 · 显示 · 前往 · 窗口 · 帮助
-// 仅作视觉与信息呈现（macOS 27 桌面无窗口聚焦时显示访达菜单）；点击后三项可打开常用位置。
+// 仅作视觉与信息呈现（macOS 12 Monterey 桌面无窗口聚焦时显示访达菜单）；点击后三项可打开常用位置。
 import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid

@@ -2,7 +2,7 @@
 # shellcheck disable=SC1111
 # ============================================================================
 # GoldenGate OS 安装器 —— 在 Arch Linux 环境（Live ISO 或安装介质）中把
-# “macOS 27 Golden Gate 风格” 的 Arch Linux 桌面系统安装到硬盘。
+# “macOS 12 Monterey 视觉基线”的 Arch Linux 自研桌面系统安装到硬盘。
 #
 # 用法:
 #   sudo ./install.sh                         自动识别唯一磁盘并直接安装
@@ -32,7 +32,7 @@ THEME_ONLY=0
 
 usage() {
   cat <<'EOF'
-GoldenGate OS 安装器（Arch Linux + macOS 27 Golden Gate 风格桌面）
+GoldenGate OS 安装器（Arch Linux + macOS 12 Monterey 风格自研桌面）
 
 用法: sudo ./install.sh [选项]
   --disk DEV         目标磁盘整盘（如 /dev/nvme0n1、/dev/sda）。不指定时自动选择唯一的非移动磁盘
@@ -82,7 +82,7 @@ if [[ "$THEME_ONLY" -eq 1 ]]; then
   if [[ "$(id -u)" -ne 0 ]]; then
     gg_die "--theme-only 需要 root 权限（用于安装系统级资源与 SDDM 登录主题），请使用 sudo"
   fi
-  gg_die "--theme-only 在 2.0 中改为由 Live ISO 首次登录自动应用 Aurora；请在 GoldenGate OS 2.0 Live 环境中安装到硬盘"
+  gg_die "--theme-only 在 2.0 中改为由 Live ISO 首次登录自动应用自研 GoldenGate Shell；请在 GoldenGate OS 2.0 Live 环境中安装到硬盘"
 fi
 
 # ============================================================================
@@ -177,12 +177,12 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
 交换文件      : ${SWAP_SIZE} (/swapfile)（0 表示不创建）
 主机名/时区   : ${HOST_NAME} / ${TIMEZONE}
 用户          : ${USER_NAME}（密码: ${USER_PASSWORD}，加入 wheel 组并启用 sudo）
-桌面层        : Aurora 1.5.2（based on Aurora by xt0n1）+ 橙子品牌 + 中文输入法 + 性能档位
-桌面环境      : KDE Plasma 6 (Wayland) + SDDM + Firefox + fcitx5 拼音 + Aurora 原生应用
+桌面层        : 自研 GoldenGate Shell（macOS 12 Monterey 视觉基线）+ 橙子品牌 + 中文输入法 + 性能档位
+桌面环境      : KDE Plasma 6 (Wayland) + SDDM + Firefox + fcitx5 拼音 + 自研菜单栏/Dock/控制中心
 软件包数量    : ${#PKGS[@]} 个（全部来自 Arch 官方仓库）
 软件包        : ${PKGS[*]}
 将执行的步骤  : 1) sgdisk 清空并分区  2) mkfs.fat / mkfs.ext4  3) pacstrap 安装系统与桌面
-                4) 复制 /opt/goldengate 资源  5) arch-chroot 写入配置、用户、引导(systemd-boot/GRUB)、Aurora 集成
+                4) 复制 /opt/goldengate 资源  5) arch-chroot 写入配置、用户、引导(systemd-boot/GRUB)、自研 Shell 集成
                 6) 卸载并提示重启
 ============================================================================================
 EOF
@@ -256,13 +256,12 @@ rsync -a --delete \
   --exclude 'iso/profile' --exclude '.github' \
   "$SRC_ROOT"/ /mnt/opt/goldengate/src/
 
-# 复制固定版本的 Aurora 桌面包，供目标系统离线安装
-if [[ -f /opt/aurora/aurora-theme.pkg.tar.zst ]]; then
-  mkdir -p /mnt/opt/aurora
-  cp -a /opt/aurora/. /mnt/opt/aurora/
-  gg_ok "Aurora 桌面包已复制（离线可用）"
+# 复制固定版本的图标 / 窗口装饰 / 登录主题上游资源，供目标系统离线安装与切换外观
+if [[ -f /opt/goldengate/upstream/WhiteSur-kde/install.sh && -f /opt/goldengate/upstream/MacTahoe-icon-theme/install.sh ]]; then
+  rsync -a --delete /opt/goldengate/upstream/ /mnt/opt/goldengate/upstream/
+  gg_ok "桌面图标 / 窗口装饰 / 登录主题资源已复制（离线可用）"
 else
-  gg_die "缺少 /opt/aurora/aurora-theme.pkg.tar.zst，请在 GoldenGate OS 2.0 Live ISO 中运行"
+  gg_die "缺少 /opt/goldengate/upstream 主题资源，请在 GoldenGate OS 2.0 Live ISO 中运行"
 fi
 
 # 复制第三方中文应用包（WPS / 微信 / QQ），供目标系统本地离线安装
@@ -301,7 +300,7 @@ arch-chroot /mnt /bin/bash /opt/goldengate/src/scripts/chroot-setup.sh \
   --esp-part "${P_ESP:-}" \
   --esp-partuuid "${ESP_SRC:-}" \
   --src /opt/goldengate/src \
-  --aurora /opt/aurora
+  --upstream /opt/goldengate/upstream
 
 # ---- 6. 收尾 ----
 gg_step "6/7 卸载目标系统"
@@ -314,7 +313,7 @@ cat <<EOF
 
   ██████  GoldenGate OS 安装完成  ██████
 
-  系统      : Arch Linux + KDE Plasma 6 (Wayland) + Aurora 仿 macOS 桌面（based on Aurora by xt0n1）
+  系统      : Arch Linux + KDE Plasma 6 (Wayland) + 自研 GoldenGate Shell（macOS 12 Monterey 视觉基线）
   启动方式  : $([[ "$FIRMWARE" == "uefi" ]] && echo "UEFI systemd-boot" || echo "Legacy BIOS GRUB")
   登录用户  : ${USER_NAME}
   登录密码  : ${USER_PASSWORD}    （首次进入后请用 passwd 修改）

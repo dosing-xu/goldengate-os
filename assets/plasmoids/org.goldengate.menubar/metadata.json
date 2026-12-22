@@ -7,7 +7,7 @@
             }
         ],
         "Category": "Application Launchers",
-        "Description": "macOS 27 风格菜单栏：访达 · 文件 · 编辑 · 显示 · 前往 · 窗口 · 帮助",
+        "Description": "macOS 12 Monterey 风格菜单栏：访达 · 文件 · 编辑 · 显示 · 前往 · 窗口 · 帮助",
         "Icon": "goldengate-apple",
         "Id": "org.goldengate.menubar",
         "License": "GPL-2.0+",

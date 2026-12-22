@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# GoldenGate OS 2.0 — 首次登录初始化（应用 Aurora 桌面、橙子 Logo、壁纸、中文输入法、性能档位）
+# GoldenGate OS 2.0 — 首次登录初始化
+# 自研 GoldenGate Shell：菜单栏 / Dock / 控制中心 / 桌面小组件 + 橙子品牌 + 中文输入法 + 性能档位
 set -uo pipefail
 
 LOG_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/goldengate"
 mkdir -p "$LOG_DIR"
 LOG="$LOG_DIR/provision.log"
 AUTOSTART="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/goldengate-provision.desktop"
+LAYOUT_AUTOSTART="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/goldengate-layout.desktop"
 MARKER="${XDG_CONFIG_HOME:-$HOME/.config}/goldengate/provisioned"
-AURORA_DONE="${XDG_CONFIG_HOME:-$HOME/.config}/goldengate/aurora-complete"
-AURORA_SRC="/usr/share/aurora"
+SHARE="${GOLDENGATE_SHARE:-/usr/local/share/goldengate}"
 WALLPAPER="/usr/share/wallpapers/GoldenGate/wallpaper-06-golden-gate-dark.png"
 ORANGE="/usr/share/goldengate/orange.svg"
 KW="$(command -v kwriteconfig6 || true)"
@@ -17,7 +18,7 @@ exec >>"$LOG" 2>&1
 echo "===== GoldenGate provision $(date -Is) ====="
 
 if [[ -f "$MARKER" ]]; then
-  rm -f "$AUTOSTART"
+  rm -f "$AUTOSTART" "$LAYOUT_AUTOSTART"
   exit 0
 fi
 
@@ -37,62 +38,55 @@ if [[ "$ready" -ne 1 ]]; then
   exit 1
 fi
 sleep 2
-# 关闭可能由 Plasma 首次登录自动拉起的欢迎中心，避免遮挡 Aurora 桌面
+# 关闭可能由 Plasma 首次登录自动拉起的欢迎中心，避免遮挡自研桌面
 pkill -x plasma-welcome >/dev/null 2>&1 || true
 
-notify "正在完成桌面初始化…" "应用 Aurora 桌面与橙子品牌，请稍候"
+notify "正在完成桌面初始化…" "应用 GoldenGate 自研桌面与性能档位，请稍候"
 
-# 2. 应用 Aurora（固定版本包，预构建部件，无需编译）
-# 用独立完成标记判定，避免半途失败时 ~/.local/share/aurora/source 已存在而误跳过安装
-if [[ ! -f "$AURORA_DONE" ]]; then
-  if [[ ! -x "$AURORA_SRC/install.sh" ]]; then
-    notify "桌面初始化失败" "找不到 /usr/share/aurora/install.sh"
-    echo "缺少 $AURORA_SRC/install.sh"
-    exit 1
-  fi
-  # 兜底修补 Aurora 图标脚本的 pacman -Qo 空行解析问题（ISO 内已预修补，幂等）
-  ICON_SCRIPT="$AURORA_SRC/themes/icons/build_icon_theme.py"
-  if [[ -f "$ICON_SCRIPT" ]] && ! grep -q 'if not rest.strip()' "$ICON_SCRIPT"; then
-    sudo -n python3 - "$ICON_SCRIPT" <<'PYICON' || true
-import sys
-from pathlib import Path
-p = Path(sys.argv[1])
-s = p.read_text()
-old = '    path, _, rest = line.partition(" is owned by ")\n    owners[path] = rest.split()[0]\n'
-new = '    path, _, rest = line.partition(" is owned by ")\n    if not rest.strip():\n        continue\n    owners[path] = rest.split()[0]\n'
-if old in s:
-    p.write_text(s.replace(old, new, 1))
-PYICON
-  fi
-  for ask in /usr/lib/ssh/ksshaskpass /usr/bin/ksshaskpass; do
-    if [[ -x "$ask" ]]; then export SUDO_ASKPASS="$ask"; break; fi
-  done
-  installed=0
-  for attempt in 1 2 3; do
-    echo "--- aurora install 尝试 $attempt ---"
-    if "$AURORA_SRC/install.sh" --yes; then installed=1; break; fi
-    sleep 4
-  done
-  if [[ "$installed" -ne 1 ]]; then
-    notify "桌面初始化失败" "Aurora 安装未完成，日志: $LOG"
-    exit 1
-  fi
-  mkdir -p "$(dirname "$AURORA_DONE")"
-  date -Is >"$AURORA_DONE"
+# 2. 刷新用户目录中的自研 Shell 组件（菜单栏 / 状态栏 / 桌面小组件）
+PLASMOID_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/plasma/plasmoids"
+if [[ -d "$SHARE/plasmoids" ]]; then
+  mkdir -p "$PLASMOID_DIR"
+  rm -rf "$PLASMOID_DIR"/org.goldengate.*
+  cp -r "$SHARE/plasmoids"/org.goldengate.* "$PLASMOID_DIR"/
+fi
+if command -v kbuildsycoca6 >/dev/null 2>&1; then
+  kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
 fi
 
-# 安装完成后重启一次 plasmashell，让磁盘上的 Aurora 面板/Dock 配置在本次登录立即生效
-systemctl --user restart plasma-plasmashell.service >/dev/null 2>&1 || true
-for _ in $(seq 1 40); do
-  if pgrep -u "$(id -u)" -x plasmashell >/dev/null 2>&1 && \
-     timeout 3 qdbus6 org.kde.plasmashell /PlasmaShell >/dev/null 2>&1; then
-    break
-  fi
-  sleep 1
+# 3. 橙子 Logo（菜单栏启动器、应用菜单与窗口图标）
+ICON_DIRS=("${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps")
+for d in "${XDG_DATA_HOME:-$HOME/.local/share}"/icons/*; do
+  [[ -d "$d/apps" ]] && ICON_DIRS+=("$d/apps")
 done
-sleep 4
+if [[ -f "$ORANGE" ]]; then
+  for d in "${ICON_DIRS[@]}"; do
+    mkdir -p "$d" && cp -f "$ORANGE" "$d/goldengate-apple.svg"
+  done
+fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  gtk-update-icon-cache -f -t "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor" >/dev/null 2>&1 || true
+fi
 
-# 3. 中文输入法：fcitx5 交给 KWin Wayland 启动
+# 4. 应用自研桌面布局（顶部菜单栏 + 悬浮 Dock + 桌面小组件 + 壁纸）
+if [[ -x /usr/local/bin/goldengate-layout ]]; then
+  for attempt in 1 2 3; do
+    echo "--- apply layout attempt $attempt ---"
+    if /usr/local/bin/goldengate-layout --apply; then
+      break
+    fi
+    sleep 2
+  done
+fi
+
+# 兜底：确保原创深色 Monterey 风格壁纸生效
+if [[ -f "$WALLPAPER" ]]; then
+  timeout 8 qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
+    "var ds = desktops(); for (var i = 0; i < ds.length; i++) { ds[i].wallpaperPlugin = 'org.kde.image'; ds[i].currentConfigGroup = ['Wallpaper', 'org.kde.image', 'General']; ds[i].writeConfig('Image', 'file://${WALLPAPER}'); }" \
+    >/dev/null 2>&1 || true
+fi
+
+# 5. 中文输入法：fcitx5 交给 KWin Wayland 启动（不写 GTK/QT_IM_MODULE，避免 Wayland 诊断弹窗）
 if [[ -n "$KW" ]]; then
   vk=""
   for cand in /usr/share/applications/org.fcitx.Fcitx5.desktop \
@@ -118,32 +112,7 @@ DESKTOP
   fi
 fi
 
-# 4. 橙子 Logo（替换菜单栏左侧图标）
-ICON_DIRS=("${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps")
-for d in "${XDG_DATA_HOME:-$HOME/.local/share}"/icons/*; do
-  [[ -d "$d/apps" ]] && ICON_DIRS+=("$d/apps")
-done
-for d in "${ICON_DIRS[@]}"; do
-  mkdir -p "$d" && cp -f "$ORANGE" "$d/goldengate-orange.svg"
-done
-if command -v gtk-update-icon-cache >/dev/null 2>&1; then
-  gtk-update-icon-cache -f -t "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor" >/dev/null 2>&1 || true
-fi
-if command -v kbuildsycoca6 >/dev/null 2>&1; then
-  kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
-fi
-timeout 8 qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
-  "var changed = 0; var ps = panels(); for (var i = 0; i < ps.length; i++) { var ws = ps[i].widgets('org.aurora.logomenu'); for (var j = 0; j < ws.length; j++) { ws[j].currentConfigGroup = ['Advanced']; ws[j].writeConfig('icon', 'goldengate-orange'); changed++; } } print(changed);" \
-  >/dev/null 2>&1 || true
-
-# 5. 原创橙子品牌壁纸
-if [[ -f "$WALLPAPER" ]]; then
-  timeout 8 qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \
-    "var ds = desktops(); for (var i = 0; i < ds.length; i++) { ds[i].wallpaperPlugin = 'org.kde.image'; ds[i].currentConfigGroup = ['Wallpaper', 'org.kde.image', 'General']; ds[i].writeConfig('Image', 'file://${WALLPAPER}'); }" \
-    >/dev/null 2>&1 || true
-fi
-
-# 6. 关闭空闲锁屏/自动熄屏，减少桌面打断；性能档位按显卡自动选择
+# 6. 关闭空闲锁屏/自动熄屏，减少桌面打断
 if [[ -n "$KW" ]]; then
   "$KW" --file kscreenlockerrc --group Daemon --key Autolock false
   "$KW" --file kscreenlockerrc --group Daemon --key LockOnResume false
@@ -162,17 +131,18 @@ Hidden=true
 DESKTOP
   done
 fi
+
+# 7. 性能档位与系统调优
 if [[ -x /usr/local/bin/goldengate-perftier ]]; then
   /usr/local/bin/goldengate-perftier auto || true
 fi
-# 当前会话立即补一次 sysctl/THP 调优；zram 配置在下次启动由 zram-generator 接管
 if [[ -x /usr/local/bin/goldengate-system-tune ]] && sudo -n true >/dev/null 2>&1; then
   sudo -n /usr/local/bin/goldengate-system-tune || true
 fi
 
 mkdir -p "$(dirname "$MARKER")"
 date -Is >"$MARKER"
-rm -f "$AUTOSTART"
-notify "GoldenGate OS 已就绪" "基于 Aurora 的仿 macOS 桌面已启用，橙子品牌已应用"
-echo "provision 完成"
+rm -f "$AUTOSTART" "$LAYOUT_AUTOSTART"
+notify "GoldenGate OS 已就绪" "GoldenGate 自研桌面已启用，性能档位已按显卡自动优化"
+echo "provision 完成: self-developed GoldenGate Shell"
 exit 0

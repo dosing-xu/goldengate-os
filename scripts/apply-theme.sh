@@ -27,6 +27,7 @@ SRC=""
 SHARE="${GOLDENGATE_SHARE:-/usr/local/share/goldengate}"
 APPLY_LAYOUT="auto"
 SKIP_SDDM=0
+SKIP_TUNING=0
 FORCE_THEME=0
 PHASE="auto"
 
@@ -42,6 +43,7 @@ usage() {
   --share DIR            系统资源安装目录（默认 /usr/local/share/goldengate）
   --no-layout            应用后不立即重排桌面（安装阶段/chroot 内使用）
   --skip-sddm            不改 SDDM 登录主题
+  --skip-tuning          不写入旧版 zram/sysctl 调优（由 GoldenGate 2.0 性能脚本接管）
   --force-theme          强制重新安装主题文件
   -h, --help             显示帮助
 EOF
@@ -59,6 +61,7 @@ while [[ $# -gt 0 ]]; do
     --no-layout) APPLY_LAYOUT="no"; shift ;;
     --apply-layout) APPLY_LAYOUT="${2:?}"; shift 2 ;;
     --skip-sddm) SKIP_SDDM=1; shift ;;
+    --skip-tuning) SKIP_TUNING=1; shift ;;
     --force-theme) FORCE_THEME=1; shift ;;
     --phase) PHASE="${2:?}"; shift 2 ;;
     -h | --help) usage; exit 0 ;;
@@ -194,8 +197,8 @@ install_payload_root() {
   cat >/usr/share/applications/goldengate-relayout.desktop <<EOF
 [Desktop Entry]
 Type=Application
-Name=重新应用 macOS 27 桌面布局
-Name[en]=Re-apply macOS 27 Layout
+Name=重新应用 macOS 12 Monterey 桌面布局
+Name[en]=Re-apply macOS 12 Monterey Layout
 Comment=重建顶部菜单栏与底部悬浮 Dock
 Exec=/usr/local/bin/goldengate-layout --apply
 Icon=goldengate-apple
@@ -569,7 +572,7 @@ EOF
 [Desktop Entry]
 Type=Application
 Name=GoldenGate 桌面布局
-Comment=Apply macOS 27 style menu bar and dock
+Comment=Apply macOS 12 Monterey style menu bar and dock
 Exec=/usr/local/bin/goldengate-layout --first-login
 Icon=goldengate-apple
 Terminal=false
@@ -586,7 +589,7 @@ run_layout_if_possible() {
   if [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]] && command -v qdbus6 >/dev/null 2>&1 \
      && qdbus6 org.kde.plasmashell >/dev/null 2>&1; then
     gg_step "在运行中的 Plasma 会话里重排桌面"
-    /usr/local/bin/goldengate-layout --apply || gg_warn "布局重排失败，可稍后在应用菜单点击“重新应用 macOS 27 桌面布局”"
+    /usr/local/bin/goldengate-layout --apply || gg_warn "布局重排失败，可稍后在应用菜单点击“重新应用 macOS 12 Monterey 桌面布局”"
   fi
 }
 
@@ -617,7 +620,11 @@ if [[ "$(id -u)" -eq 0 && "$PHASE" != "user" ]]; then
   fi
 
   install_sddm_root
-  install_tuning_root
+  if [[ "$SKIP_TUNING" -eq 1 ]]; then
+    gg_info "跳过旧版 zram/sysctl 调优（由 Goldengate 2.0 性能脚本接管）"
+  else
+    install_tuning_root
+  fi
 
   # ---------- 切换到目标用户执行用户阶段 ----------
   gg_step "以用户 $TARGET_USER 身份应用桌面主题"

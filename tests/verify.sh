@@ -31,25 +31,51 @@ for f in third_party/aurora/NOTICE.md third_party/aurora/LICENSE third_party/aur
 done
 grep -q 'based on Aurora by xt0n1' third_party/aurora/UPSTREAM.md && ok "UPSTREAM.md 声明 based on Aurora by xt0n1" || fail "UPSTREAM.md 缺少归属声明"
 
-echo "== 3. v2 核心脚本"
-for f in scripts/fetch-aurora.sh scripts/goldengate-provision scripts/goldengate-perftier scripts/goldengate-system-tune scripts/setup-goldengate-integration.sh; do
-  [[ -s "$f" && -x "$f" || "$f" == scripts/fetch-aurora.sh && -s "$f" ]] && ok "$f" || fail "缺少或不可执行: $f"
+echo "== 3. 自研 GoldenGate Shell 核心脚本与素材"
+for f in scripts/fetch-upstream.sh scripts/apply-theme.sh scripts/goldengate-provision \
+         scripts/goldengate-perftier scripts/goldengate-system-tune scripts/goldengate-layout \
+         scripts/goldengate-appearance scripts/layout.js scripts/setup-goldengate-integration.sh; do
+  [[ -s "$f" ]] && ok "$f" || fail "缺少: $f"
 done
-for pat in '1.5.2-1' '6011d7843ddc749c7aea60398c0b3daacd38b7c9afa1584260bfb3b471270f64' 'UPSTREAM.md'; do
-  grep -q "$pat" scripts/fetch-aurora.sh && ok "fetch-aurora.sh 含 $pat" || fail "fetch-aurora.sh 缺少 $pat"
+for f in scripts/goldengate-provision scripts/goldengate-perftier scripts/goldengate-system-tune \
+         scripts/goldengate-layout scripts/goldengate-appearance scripts/setup-goldengate-integration.sh; do
+  [[ -x "$f" ]] && ok "$f 可执行" || fail "$f 不可执行"
 done
-for pat in 'goldengate-orange' 'install.sh" --yes' 'goldengate-perftier auto' 'goldengate-system-tune' 'provisioned' 'fcitx5'; do
+for pat in 'cf4df59ce91004f7ea39358b1b8ff917d5c329f7' '839848b9a8a38a92a6936e30c4abe35cc6f2546d' 'WhiteSur-kde' 'MacTahoe-icon-theme'; do
+  grep -q "$pat" scripts/fetch-upstream.sh && ok "fetch-upstream.sh 含 $pat" || fail "fetch-upstream.sh 缺少 $pat"
+done
+for pat in 'goldengate-layout --apply' 'org.goldengate' 'goldengate-perftier auto' 'goldengate-system-tune' 'provisioned' 'fcitx5'; do
   grep -q "$pat" scripts/goldengate-provision && ok "goldengate-provision 含 $pat" || fail "goldengate-provision 缺少 $pat"
 done
+if grep -qi 'aurora' scripts/goldengate-provision; then
+  fail "goldengate-provision 仍依赖 Aurora"
+else
+  ok "goldengate-provision 已与 Aurora 解耦"
+fi
+for pat in 'apply-theme.sh' 'skip-tuning' 'goldengate-provision.desktop' '00-goldengate-zram.conf' \
+           '90-goldengate-zram.conf' '99-goldengate-thp.conf' '99-goldengate-memory.conf' \
+           '99-goldengate-zram-swappiness.rules' '90-goldengate-vm-kwin'; do
+  grep -q "$pat" scripts/setup-goldengate-integration.sh && ok "集成脚本含 $pat" || fail "集成脚本缺少 $pat"
+done
+for pat in 'skip-tuning' 'WhiteSur-kde/install.sh' 'MacTahoe-icon-theme/install.sh' 'plasmoids' 'cursors_scalable'; do
+  grep -q "$pat" scripts/apply-theme.sh && ok "apply-theme.sh 含 $pat" || fail "apply-theme.sh 缺少 $pat"
+done
+for pat in 'org.goldengate.menubar' 'org.goldengate.status' 'org.goldengate.widgets' \
+           'org.kde.plasma.icontasks' 'preferred://browser' 'addWidget("org.goldengate.widgets"'; do
+  grep -q "$pat" scripts/layout.js && ok "layout.js 含 $pat" || fail "layout.js 缺少 $pat"
+done
+for f in assets/plasmoids/org.goldengate.*/metadata.json; do
+  python3 -m json.tool "$f" >/dev/null 2>&1 && ok "$f JSON 合法" || fail "$f JSON 非法"
+done
+for f in assets/plasmoids/org.goldengate.*/contents/ui/main.qml; do
+  [[ -s "$f" ]] && ok "$f" || fail "缺少 $f"
+done
+grep -q 'macOS 12 Monterey' assets/plasmoids/org.goldengate.status/contents/ui/main.qml && ok "状态栏以 macOS 12 Monterey 为基线" || fail "状态栏基线文案未更新"
+grep -q 'hasBattery' assets/plasmoids/org.goldengate.status/contents/ui/main.qml && ok "桌面主机自动隐藏电池图标" || fail "状态栏缺少电池自适应隐藏"
+
 for pat in 'auto|full|balanced|low|status' 'lspci' 'LatencyPolicy' 'AnimationDurationFactor' 'baloofilerc' 'Indexing-Enabled' \
            'kscreen-doctor' 'nouveau' 'profile_values' 'wobblywindows' 'translucency' 'loadedEffects' 'balooctl6'; do
   grep -Eq "$pat" scripts/goldengate-perftier && ok "goldengate-perftier 含 $pat" || fail "goldengate-perftier 缺少 $pat"
-done
-grep -q 'aurora-theme.pkg.tar.zst' scripts/setup-goldengate-integration.sh && ok "集成脚本安装 aurora-theme 本地包" || fail "集成脚本未安装 aurora-theme"
-grep -q '90-goldengate-vm-kwin' scripts/setup-goldengate-integration.sh && ok "仅虚拟机注入 KWin 兼容参数" || fail "缺少虚拟机 KWin 兼容生成器"
-grep -q 'sed -i.*CheckSpace' scripts/setup-goldengate-integration.sh && ok "Aurora 包安装跳过全盘剩余空间检查" || fail "缺少 CheckSpace 兼容处理"
-for pat in '00-goldengate-zram.conf' '90-aurora-zram.conf' '99-goldengate-thp.conf' '99-goldengate-memory.conf' '99-goldengate-zram-swappiness.rules' 'goldengate-system-tune'; do
-  grep -q "$pat" scripts/setup-goldengate-integration.sh && ok "系统调优集成含 $pat" || fail "系统调优集成缺少 $pat"
 done
 
 echo "== 3b. perftier 自适应分档逻辑自测"
@@ -135,12 +161,25 @@ grep -q 'branches: \[v2\]' .github/workflows/build-iso.yml && ok "v2 CI 仅在 v
 grep -q 'v2-latest' .github/workflows/build-iso.yml && ok "v2 CI 发布 v2-latest（不覆盖旧版 iso-latest）" || fail "缺少 v2-latest 发布"
 if grep -q 'gh release delete iso-latest' .github/workflows/build-iso.yml; then fail "v2 CI 会覆盖旧版 iso-latest"; else ok "旧版 iso-latest 不会被覆盖"; fi
 
-echo "== 5. Live ISO 与安装器接入 v2"
-grep -q 'setup-goldengate-integration.sh' iso/profile/airootfs/root/customize_airootfs.sh && ok "Live 构建期调用 v2 集成脚本" || fail "Live 未调用 v2 集成脚本"
-grep -q 'fetch-aurora.sh' iso/build.sh && ok "iso/build.sh 下载固定 Aurora 包" || fail "iso/build.sh 未调用 fetch-aurora.sh"
-grep -q 'setup-goldengate-integration.sh' scripts/chroot-setup.sh && ok "目标系统 chroot 安装 v2 集成" || fail "chroot-setup.sh 未接入 v2 集成"
-grep -q '/opt/aurora' install.sh && ok "安装器复制 /opt/aurora 到目标系统" || fail "install.sh 未复制 Aurora 包"
-if grep -q 'apply-theme.sh' iso/profile/airootfs/root/customize_airootfs.sh scripts/chroot-setup.sh; then fail "v2 流程仍在调用旧 apply-theme.sh"; else ok "v2 流程已与旧主题解耦"; fi
+echo "== 5. Live ISO 与安装器接入自研 Shell"
+grep -q 'setup-goldengate-integration.sh' iso/profile/airootfs/root/customize_airootfs.sh && ok "Live 构建期调用自研 Shell 集成脚本" || fail "Live 未调用集成脚本"
+grep -q 'fetch-upstream.sh' iso/build.sh && ok "iso/build.sh 准备固定上游主题资源" || fail "iso/build.sh 未调用 fetch-upstream.sh"
+if grep -q 'fetch-aurora.sh' iso/build.sh; then fail "iso/build.sh 仍下载 Aurora"; else ok "iso/build.sh 已移除 Aurora 依赖"; fi
+grep -q 'setup-goldengate-integration.sh' scripts/chroot-setup.sh && ok "目标系统 chroot 安装自研 Shell" || fail "chroot-setup.sh 未接入集成脚本"
+grep -q 'apply-theme.sh' scripts/setup-goldengate-integration.sh && ok "集成脚本应用自研桌面主题" || fail "集成脚本未调用 apply-theme.sh"
+grep -q '/opt/goldengate/upstream' install.sh && ok "安装器复制自研 Shell 主题资源" || fail "install.sh 未复制 upstream 资源"
+grep -q -- '--upstream /opt/goldengate/upstream' install.sh && ok "安装器向 chroot 传入 upstream 路径" || fail "install.sh 未传入 --upstream"
+if grep -q 'aurora-theme.pkg.tar.zst' iso/build.sh scripts/setup-goldengate-integration.sh install.sh; then
+  fail "主流程仍依赖 Aurora 包"
+else
+  ok "主流程已不再依赖 Aurora 包"
+fi
+if grep -q '^GTK_IM_MODULE=' iso/profile/airootfs/etc/environment.d/10-goldengate-fcitx5.conf; then
+  fail "Live 仍设置 GTK_IM_MODULE（会弹 Wayland 输入法诊断）"
+else
+  ok "Live 不再设置 GTK_IM_MODULE/QT_IM_MODULE"
+fi
+grep -q '^XMODIFIERS=@im=fcitx' iso/profile/airootfs/etc/environment.d/10-goldengate-fcitx5.conf && ok "XMODIFIERS 保留供 XWayland 使用" || fail "XMODIFIERS 缺失"
 
 echo "== 5b. 独立应用包"
 [[ -s scripts/build-app-pack.sh ]] && ok "scripts/build-app-pack.sh 存在" || fail "缺少应用包构建脚本"

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # ============================================================================
 # GoldenGate OS 2.0 — archiso 构建期 chroot 定制
-# 底座 Arch Linux + KDE Plasma 6 Wayland；桌面层为 Aurora（based on Aurora by xt0n1）
+# 底座 Arch Linux + KDE Plasma 6 Wayland；桌面层为自研 GoldenGate Shell（macOS 12 Monterey 视觉基线）
 # ============================================================================
 set -euo pipefail
 
 SRC=/opt/goldengate/src
-AURORA_DIR=/opt/aurora
+UPSTREAM=/opt/goldengate/upstream
 
-echo "[Goldengate 2.0] customize_airootfs: 时区 / 中文 / Live 用户 / Aurora 集成 ..."
+echo "[Goldengate 2.0] customize_airootfs: 时区 / 中文 / Live 用户 / 自研 Shell 集成 ..."
 
 # ---- 时区与语言 ----
 ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime
@@ -42,9 +42,9 @@ if compgen -G "/opt/goldengate/aurpkgs/*.pkg.tar.zst" >/dev/null; then
   update-mime-database /usr/share/mime >/dev/null 2>&1 || true
 fi
 
-# ---- Aurora 桌面包 + 首次登录初始化 + 橙子素材 ----
+# ---- 自研 GoldenGate Shell 壳层 + 首次登录初始化 + 橙子素材 ----
 bash "$SRC/scripts/setup-goldengate-integration.sh" \
-  --user goldengate --home /home/goldengate --src "$SRC" --aurora "$AURORA_DIR"
+  --user goldengate --home /home/goldengate --src "$SRC" --upstream "$UPSTREAM"
 
 # ---- XDG 用户目录 ----
 runuser -u goldengate -- env HOME=/home/goldengate xdg-user-dirs-update >/dev/null 2>&1 || true

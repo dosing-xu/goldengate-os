@@ -7,7 +7,7 @@
             }
         ],
         "Category": "System Information",
-        "Description": "macOS 27 风格状态栏：无线局域网、电池、聚焦搜索、控制中心与日期时间",
+        "Description": "macOS 12 Monterey 风格状态栏：无线局域网、电池、聚焦搜索、控制中心与日期时间",
         "Icon": "goldengate-apple",
         "Id": "org.goldengate.status",
         "License": "GPL-2.0+",

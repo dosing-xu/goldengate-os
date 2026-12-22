@@ -1,5 +1,5 @@
 // ============================================================================
-// GoldenGate OS — macOS 27 (Golden Gate) 像素级桌面外壳布局脚本
+// GoldenGate OS — macOS 12 Monterey 像素级桌面外壳布局脚本
 //
 // 通过 org.kde.PlasmaShell.evaluateScript (D-Bus) 在运行中的 plasmashell 里执行：
 //   - 顶部菜单栏：Apple 菜单(Kickoff) + 自定义访达菜单栏(org.goldengate.menubar)
@@ -87,7 +87,7 @@
     }
     out("removed old panels: " + existing.length);
 
-    // ---- 3. 顶部菜单栏（macOS 27 Menu Bar：透明玻璃、贴顶、26px）--------------
+    // ---- 3. 顶部菜单栏（macOS 12 Monterey Menu Bar：透明玻璃、贴顶、26px）--------------
     var top = new Panel;
     top.location = "top";
     top.height = topBarHeight;
@@ -124,15 +124,12 @@
     dock.opacity = "translucent";
     dock.hiding = dockAutohide ? "dodgewindows" : "none";
 
-    // 4.1  图标任务管理器：仿 macOS 27 Dock 的 14 个常驻应用（访达/浏览器/微信/QQ/WPS/终端/绘图/图库/视频/计算器/截屏/活动监视/设置/App Store）
+    // 4.1  图标任务管理器：macOS 12 Monterey 风格 Dock 的 11 个常驻应用（访达/浏览器/终端/编辑/图库/视频/计算器/截屏/活动监视/设置/App Store）
     var tasks = dock.addWidget("org.kde.plasma.icontasks");
     tasks.currentConfigGroup = ["General"];
     tasks.writeConfig("launchers", [
         "applications:org.kde.dolphin.desktop",
         "preferred://browser",
-        "applications:wechat-universal.desktop",
-        "applications:qq.desktop",
-        "applications:wps-office-wps.desktop",
         "applications:org.kde.konsole.desktop",
         "applications:org.kde.kate.desktop",
         "applications:org.kde.gwenview.desktop",

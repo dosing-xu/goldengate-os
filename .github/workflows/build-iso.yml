@@ -7,7 +7,8 @@ on:
     paths:
       - 'assets/**'
       - 'configs/**'
-      - 'scripts/fetch-aurora.sh'
+      - 'scripts/fetch-upstream.sh'
+      - 'scripts/apply-theme.sh'
       - 'scripts/goldengate-*'
       - 'scripts/setup-goldengate-integration.sh'
       - 'scripts/packages.sh'
@@ -48,7 +49,7 @@ jobs:
         run: |
           bash tests/verify.sh
 
-      - name: Build ISO (Arch Linux + KDE + Aurora)
+      - name: Build ISO (Arch Linux + KDE + 自研 GoldenGate Shell)
         run: |
           set -euo pipefail
           docker run --rm --privileged \
@@ -97,13 +98,14 @@ jobs:
           ls -lh
           gh release delete v2-latest --yes --cleanup-tag 2>/dev/null || true
           NOTES=$(cat <<NOTES_EOF
-          **GoldenGate OS 2.0** — Arch Linux × KDE Plasma 6 Wayland × Aurora 桌面层（based on Aurora by xt0n1）
+          **GoldenGate OS 2.0** — Arch Linux × KDE Plasma 6 Wayland × 自研 GoldenGate Shell（macOS 12 Monterey 视觉基线）
 
-          - 桌面：Aurora 1.5.2 液态玻璃 macOS 风格（首次登录自动应用），金门橙子品牌替代苹果 Logo
-          - 中文：fcitx5 拼音 + 中文字体，Firefox / Dolphin / Konsole / Kate 等开箱即用
-          - 性能：goldengate-perftier 自动分档（GTX 1050 Ti 等 Pascal 显卡 4K 默认 balanced 中档液态玻璃）
-          - 轻量：WPS / 微信 / QQ 不再打入主镜像，另行按需安装离线应用包；完整版约 2.5–3GB
-          - 许可：Aurora by xt0n1 (https://github.com/xt0n1-t3ch)，GPL-3.0 + NOTICE 归属条款；本作基于 Aurora 修改
+          - 桌面：自研顶栏（橙子启动器 + 应用菜单 + 状态/控制中心）、悬浮 Dock（11 个常驻应用 + 废纸篓）、日历/天气/照片小组件；首次登录自动应用
+          - 视觉：原创 Monterey 风格深色壁纸、MacTahoe 图标/指针、WhiteSur Liquid 窗口装饰与 SDDM 登录页，苹果 Logo 全部换为金门橙子
+          - 中文：fcitx5 拼音 + 中文字体，Firefox / Dolphin / Konsole / Kate 等开箱即用；不再弹 Wayland 输入法诊断提示
+          - 性能：goldengate-perftier 按显卡/驱动/分辨率自适应分档（GTX 1050 Ti 4K 默认 balanced）；zram lz4 / THP defer / swappiness 10 / 关闭 Baloo
+          - 轻量：WPS / 微信 / QQ 不打入主镜像，另行按需安装离线应用包；完整版约 3GB
+          - 许可：图标与窗口/登录主题分别来自 MacTahoe-icon-theme 与 WhiteSur-kde（固定提交，GPL 许可，保留上游归属）；桌面壳层与布局为本项目自研
 
           下载全部 \`${NAME}.part-*\` 分卷与 \`SHA256SUMS\` 到同一目录后：
 
@@ -117,6 +119,6 @@ jobs:
           NOTES_EOF
           )
           gh release create v2-latest "$ISO".part-* SHA256SUMS \
-            --title "GoldenGate OS 2.0 ISO（Arch + Aurora，最新构建）" \
+            --title "GoldenGate OS 2.0 ISO（Arch + 自研 GoldenGate Shell，最新构建）" \
             --notes "$NOTES" \
             --target "$GITHUB_SHA"

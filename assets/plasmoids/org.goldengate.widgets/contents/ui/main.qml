@@ -1,4 +1,4 @@
-// GoldenGate OS — macOS 27 风格桌面小组件（日历 + 天气 + 照片卡片）
+// GoldenGate OS — macOS 12 Monterey 风格桌面小组件（日历 + 天气 + 照片卡片）
 import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid

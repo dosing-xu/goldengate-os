@@ -1,5 +1,5 @@
-// GoldenGate OS — macOS 27 风格状态栏（菜单栏右侧）
-// 无线局域网 / 电池 / 聚焦搜索 / 控制中心 / 中文日期时间
+// GoldenGate OS — macOS 12 Monterey 风格状态栏（菜单栏右侧）
+// 无线局域网 / 电池（仅笔记本显示） / 聚焦搜索 / 控制中心 / 中文日期时间
 // 点击放大镜打开 KRunner（聚焦搜索）；点击控制中心图标弹出液态玻璃快捷面板。
 import QtQuick
 import QtQuick.Layouts
@@ -15,6 +15,7 @@ PlasmoidItem {
 
     property bool wifiOn: true
     property bool btOn: true
+    property bool hasBattery: false
     property string timeText: ""
     property string dateText: ""
 
@@ -26,12 +27,31 @@ PlasmoidItem {
         dateText = (d.getMonth() + 1) + "月" + d.getDate() + "日 " + wd;
         timeText = dateText + " " + hh + ":" + mm;
     }
-    Component.onCompleted: refreshClock()
+    Component.onCompleted: {
+        refreshClock();
+        probeSource.run("sh -c 'ls -d /sys/class/power_supply/BAT* 2>/dev/null | head -1'");
+    }
     Timer {
         interval: 5000
         running: true
         repeat: true
         onTriggered: root.refreshClock()
+    }
+
+    Plasma5Support.DataSource {
+        id: probeSource
+        engine: "executable"
+        connectedSources: []
+        onNewData: function (sourceName, data) {
+            var out = String(data["Stdout"] || data["stdout"] || "").trim();
+            if (sourceName.indexOf("power_supply") >= 0) {
+                root.hasBattery = out.length > 0;
+            }
+            probeSource.disconnectSource(sourceName);
+        }
+        function run(cmd) {
+            connectSource(cmd);
+        }
     }
 
     Plasma5Support.DataSource {
@@ -86,12 +106,13 @@ PlasmoidItem {
                 }
             }
 
-            // 电池
+            // 电池（仅在检测到 BAT* 时显示，桌面主机保持 macOS 菜单栏的无电池简洁布局）
             Canvas {
                 id: batteryIcon
+                visible: root.hasBattery
                 width: 27
                 height: 16
-                Layout.preferredWidth: 27
+                Layout.preferredWidth: visible ? 27 : 0
                 Layout.preferredHeight: 16
                 Layout.alignment: Qt.AlignVCenter
                 onPaint: {
