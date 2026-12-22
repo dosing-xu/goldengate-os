@@ -63,7 +63,28 @@ Terminal=false
 Categories=System;Installer;
 DESKTOP
 chmod 644 /usr/share/applications/goldengate-install-live.desktop
+
+cat > /usr/share/applications/goldengate-install-dualboot.desktop <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=安装 GoldenGate OS（双系统，保留 Windows）
+Name[en]=Install GoldenGate OS (Dual Boot)
+Comment=在 Windows 磁盘的未分配空间安装 GoldenGate OS，保留 Windows 分区与现有 ESP
+Exec=konsole --hold -e sudo /usr/local/bin/goldengate-install-live --dual-boot
+Icon=drive-harddisk
+Terminal=false
+Categories=System;Installer;
+DESKTOP
+chmod 644 /usr/share/applications/goldengate-install-dualboot.desktop
+
+# 桌面快捷方式（双击运行，终端中保留输出）
+install -d -o goldengate -g goldengate -m 755 /home/goldengate/Desktop
+install -m 755 -o goldengate -g goldengate /usr/share/applications/goldengate-install-live.desktop \
+  "/home/goldengate/Desktop/安装 GoldenGate OS.desktop"
+install -m 755 -o goldengate -g goldengate /usr/share/applications/goldengate-install-dualboot.desktop \
+  "/home/goldengate/Desktop/安装 GoldenGate OS（双系统）.desktop"
 rm -f /home/goldengate/Desktop/goldengate-install.desktop
+update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
 
 # ---- 清理构建缓存，减小 ISO 体积 ----
 rm -rf /var/cache/pacman/pkg/*

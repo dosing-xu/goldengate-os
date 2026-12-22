@@ -2,7 +2,9 @@
   GoldenGate OS 27 (Live) — Arch Linux × macOS 27 "Golden Gate" 风格桌面
   ----------------------------------------------------------------------
   · 桌面已自动登录（用户 goldengate，密码 goldengate，sudo 免密）
-  · 直接体验：双击桌面“安装 GoldenGate OS”图标可把系统装到硬盘
-  · 命令行安装：sudo goldengate-install-live --disk /dev/nvme0n1 --yes
+  · 直接体验：双击桌面“安装 GoldenGate OS”图标可把系统整盘装到硬盘
+  · 双系统（保留 Windows）：双击“安装 GoldenGate OS（双系统）”，先在 Windows 磁盘管理压缩卷留出未分配空间（建议 150–200GB）
+  · 命令行单系统：sudo goldengate-install-live --disk /dev/nvme0n1 --yes
+  · 命令行双系统：sudo goldengate-install-live --dual-boot --disk /dev/nvme0n1 --yes
   · 终端控制台：Ctrl+Alt+F2
 

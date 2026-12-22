@@ -52,6 +52,24 @@
    - 或多盘时按提示选择，也可命令行：`sudo goldengate-install-live --disk /dev/nvme0n1 --yes`
    - 默认用户 `goldengate` / 密码 `goldengate`，安装后请修改
 
+### 双系统安装（保留 Windows）
+
+仅支持 **UEFI**，且不会清空整盘、不会格式化现有 Windows 分区和现有 ESP：
+
+1. 在 Windows 里打开「磁盘管理」→ 右键系统盘/数据盘 →「压缩卷」，腾出至少 **21 GiB** 连续未分配空间（建议 150–200GB）。
+2. 若开启了 BitLocker，先在 Windows 中暂停/关闭 BitLocker 并备份恢复密钥。
+3. 用 GoldenGate Live ISO 启动，双击桌面「安装 GoldenGate OS（双系统）」，或执行：
+
+   ```bash
+   sudo goldengate-install-live --dual-boot --disk /dev/nvme0n1 --yes
+   ```
+
+4. 安装器会自动：
+   - 校验 UEFI、现有 ESP、BitLocker 状态和未分配空间；
+   - 只在未分配空间新建 `GG-BOOT`（1GiB ext4，挂载 `/boot`）与 `GG-ROOT`（其余空间 ext4，挂载 `/`）；
+   - 把现有 Windows ESP 只读挂载到 `/efi`，用 `systemd-boot` 写入 `EFI/systemd` 与 NVRAM 启动项，**保留 `EFI/Microsoft`**；失败时回退 GRUB 并启用 `os-prober` 探测 Windows；
+   - 重启后开机菜单可选择 GoldenGate OS 或 Windows。
+
 ## 性能说明（GTX 1050 Ti + 4K）
 
 - GTX 1050 Ti 属于 Pascal（GP107），Arch 官方 `nvidia-open` 不支持，需要使用 AUR 的 `nvidia-580xx-dkms` 遗留闭源驱动；Live ISO 默认使用开源 `nouveau`/Mesa 可正常点亮桌面，安装到硬盘后建议按 ArchWiki 安装 580xx 驱动。

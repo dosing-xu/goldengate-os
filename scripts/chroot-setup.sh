@@ -20,6 +20,9 @@ ROOT_PART=""
 ROOT_PARTUUID=""
 ESP_PART=""
 ESP_PARTUUID=""
+BOOT_PART=""
+BOOT_PARTUUID=""
+DUAL_BOOT=0
 SRC="/opt/goldengate/src"
 UPSTREAM="/opt/goldengate/upstream"
 
@@ -36,6 +39,9 @@ while [[ $# -gt 0 ]]; do
     --root-partuuid) ROOT_PARTUUID="${2:?}"; shift 2 ;;
     --esp-part) ESP_PART="${2:-}"; shift 2 ;;
     --esp-partuuid) ESP_PARTUUID="${2:-}"; shift 2 ;;
+    --dual-boot) DUAL_BOOT=1; shift ;;
+    --boot-part) BOOT_PART="${2:-}"; shift 2 ;;
+    --boot-partuuid) BOOT_PARTUUID="${2:-}"; shift 2 ;;
     --src) SRC="${2:?}"; shift 2 ;;
     --upstream) UPSTREAM="${2:?}"; shift 2 ;;
     --aurora) shift 2 ;; # 兼容旧参数；自研 Shell 不再使用 Aurora
@@ -102,15 +108,26 @@ gg_ok "fcitx5 环境变量已写入 /etc/environment.d"
 # ---- 5. 引导程序 ----
 gg_step "[chroot 5/8] 安装引导程序（$FIRMWARE）"
 if [[ "$FIRMWARE" == "uefi" ]]; then
+  BOOT_ESP_CHECK="/boot/EFI/systemd/systemd-bootx64.efi"
+  BOOTCTL_ARGS=(--path=/boot install)
+  if [[ "$DUAL_BOOT" -eq 1 ]]; then
+    mountpoint -q /efi || gg_die "双系统模式需要 /efi 挂载现有 ESP"
+    mountpoint -q /boot || gg_die "双系统模式需要 /boot 挂载独立启动分区（XBOOTLDR）"
+    [[ -b "${ESP_PART:-}" || -n "$ESP_PARTUUID" ]] || gg_die "双系统模式缺少现有 ESP 信息"
+    [[ -b "${BOOT_PART:-}" || -n "$BOOT_PARTUUID" ]] || gg_die "双系统模式缺少独立 /boot 分区信息"
+    BOOT_ESP_CHECK="/efi/EFI/systemd/systemd-bootx64.efi"
+    BOOTCTL_ARGS=(--esp-path=/efi --boot-path=/boot install)
+  fi
   mkdir -p /boot/loader/entries
   BOOTCTL_OK=0
-  if bootctl --path=/boot install >/dev/null 2>&1; then BOOTCTL_OK=1; fi
-  if [[ "$BOOTCTL_OK" -eq 1 && -f /boot/EFI/systemd/systemd-bootx64.efi ]]; then
+  if bootctl "${BOOTCTL_ARGS[@]}" >/dev/null 2>&1; then BOOTCTL_OK=1; fi
+  if [[ "$BOOTCTL_OK" -eq 1 && -f "$BOOT_ESP_CHECK" ]]; then
     cat >/boot/loader/loader.conf <<EOF
 default arch.conf
-timeout 3
+timeout 5
 console-mode max
 editor no
+auto-entries yes
 EOF
     cat >/boot/loader/entries/arch.conf <<EOF
 title   GoldenGate OS (Arch Linux, macOS 12 Monterey 风格自研桌面)
@@ -118,14 +135,38 @@ linux   /vmlinuz-linux
 initrd  /initramfs-linux.img
 options root=PARTUUID=${ROOT_PARTUUID} rw rootfstype=ext4 quiet loglevel=3
 EOF
-    gg_ok "systemd-boot 已安装，启动项 arch.conf 已写入"
+    if [[ "$DUAL_BOOT" -eq 1 ]]; then
+      if [[ -f /efi/EFI/Microsoft/Boot/bootmgfw.efi ]]; then
+        gg_ok "systemd-boot 已安装到现有 ESP（/efi），启动文件在 /boot（XBOOTLDR）；已保留 Windows Boot Manager，开机菜单会自动显示 Windows"
+      else
+        gg_ok "systemd-boot 已安装到现有 ESP（/efi），启动文件在 /boot（XBOOTLDR）"
+      fi
+    else
+      gg_ok "systemd-boot 已安装，启动项 arch.conf 已写入"
+    fi
   else
     gg_warn "bootctl 安装 systemd-boot 失败，回退到 GRUB (UEFI)"
-    if grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id=GoldenGate --removable >/dev/null 2>&1; then
-      grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1
-      gg_ok "GRUB (UEFI) 已安装"
+    if [[ "$DUAL_BOOT" -eq 1 ]]; then
+      if grub-install --target=x86_64-efi --efi-directory=/efi --boot-directory=/boot --bootloader-id=GoldenGate >/dev/null 2>&1; then
+        mkdir -p /etc/default
+        if [[ -f /etc/default/grub ]]; then
+          sed -i 's/^#\?GRUB_DISABLE_OS_PROBER=.*/GRUB_DISABLE_OS_PROBER=false/' /etc/default/grub
+          grep -q '^GRUB_DISABLE_OS_PROBER=' /etc/default/grub || echo 'GRUB_DISABLE_OS_PROBER=false' >>/etc/default/grub
+        else
+          echo 'GRUB_DISABLE_OS_PROBER=false' >/etc/default/grub
+        fi
+        grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1
+        gg_ok "GRUB (UEFI) 已安装到现有 ESP（/efi），并保留 Windows 启动项"
+      else
+        gg_warn "GRUB (UEFI) 也未能写入固件启动项；Windows 引导未被修改，可在固件启动菜单手动选择 Windows"
+      fi
     else
-      gg_warn "GRUB (UEFI) 也未能写入固件启动项；系统仍可通过固件启动菜单里的可移动路径 /EFI/BOOT/BOOTX64.EFI 启动"
+      if grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id=GoldenGate --removable >/dev/null 2>&1; then
+        grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1
+        gg_ok "GRUB (UEFI) 已安装"
+      else
+        gg_warn "GRUB (UEFI) 也未能写入固件启动项；系统仍可通过固件启动菜单里的可移动路径 /EFI/BOOT/BOOTX64.EFI 启动"
+      fi
     fi
   fi
 else

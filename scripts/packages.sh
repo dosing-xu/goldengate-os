@@ -151,8 +151,12 @@ gg_boot_packages() {
   if [[ "$firmware" == "uefi" ]]; then
     echo "efibootmgr"
     echo "mtools"
+    # UEFI 回退引导（systemd-boot 安装失败时用 GRUB）与双系统 Windows 探测
+    echo "grub"
+    echo "os-prober"
   else
     echo "grub"
+    echo "os-prober"
   fi
   case "$cpu" in
     intel) echo "intel-ucode" ;;
@@ -188,5 +192,5 @@ gg_package_list() {
     else
       gg_boot_packages "$firmware" "$cpu"
     fi
-  } | sed '/^[[:space:]]*$/d' | awk '!seen[$0]++'
+  } | sed -E 's/#.*$//' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | sed '/^$/d' | awk '!seen[$0]++'
 }

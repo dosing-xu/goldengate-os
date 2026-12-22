@@ -181,6 +181,21 @@ else
 fi
 grep -q '^XMODIFIERS=@im=fcitx' iso/profile/airootfs/etc/environment.d/10-goldengate-fcitx5.conf && ok "XMODIFIERS 保留供 XWayland 使用" || fail "XMODIFIERS 缺失"
 
+echo "== 5a. 双系统安装（--dual-boot）"
+for pat in 'DUAL_BOOT=0' 'MIN_DUAL_ROOT_GIB' '--dual-boot' 'find_existing_esp' 'sgdisk --set-alignment=2048' 'GG-BOOT' 'GG-ROOT' '--esp-path=/efi --boot-path=/boot install' 'BitLocker'; do
+  grep -q -- "$pat" install.sh scripts/chroot-setup.sh && ok "双系统脚本含 $pat" || fail "双系统脚本缺少 $pat"
+done
+if grep -q 'sgdisk --zap-all "\$DISK"' install.sh; then
+  # 只应存在于非双系统分支；确认双系统分支之前有 DUAL_BOOT 条件
+  awk '/if \[\[ "\$DUAL_BOOT" -eq 1 \]\]; then/{in_dual=1} /^else$/{if(in_dual) in_dual=0} /sgdisk --zap-all "\$DISK"/{if(in_dual) exit 1}' install.sh \
+    && ok "双系统分支不执行 sgdisk --zap-all" || fail "双系统分支仍会清空整盘"
+else
+  ok "双系统分支不执行 sgdisk --zap-all"
+fi
+grep -q 'goldengate-install-dualboot.desktop' iso/profile/airootfs/root/customize_airootfs.sh && ok "Live 提供双系统安装入口" || fail "缺少双系统安装入口"
+grep -q -- '--dual-boot' iso/profile/airootfs/etc/motd && ok "motd 说明双系统命令" || fail "motd 缺少双系统说明"
+grep -q 'os-prober' scripts/packages.sh && ok "目标系统包含 os-prober" || fail "缺少 os-prober"
+
 echo "== 5b. 独立应用包"
 [[ -s scripts/build-app-pack.sh ]] && ok "scripts/build-app-pack.sh 存在" || fail "缺少应用包构建脚本"
 [[ -s .github/workflows/build-apps.yml ]] && ok "build-apps.yml 存在" || fail "缺少应用包工作流"
@@ -229,6 +244,12 @@ for pkg in plasma-meta sddm firefox fcitx5 fcitx5-chinese-addons fcitx5-configto
   pkgs="$( source scripts/packages.sh; gg_package_list live; gg_package_list target )"
   grep -qx "$pkg" <<<"$pkgs" && ok "软件包: $pkg" || fail "软件包缺失: $pkg"
 done
+pkgs_all="$( source scripts/packages.sh; gg_package_list live; gg_package_list target )"
+if grep -qE '^#|^-|Aurora|1\.5\.2' <<<"$pkgs_all"; then
+  fail "软件包清单混入注释或说明文字（会导致 pacstrap 失败）"
+else
+  ok "软件包清单已过滤注释并保持纯包名"
+fi
 
 if [[ -n "${GITHUB_ACTIONS:-}" ]] && command -v yamllint >/dev/null 2>&1; then
   echo "== 9. YAML 检查"
