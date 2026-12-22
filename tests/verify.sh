@@ -34,11 +34,11 @@ grep -q 'based on Aurora by xt0n1' third_party/aurora/UPSTREAM.md && ok "UPSTREA
 echo "== 3. 自研 GoldenGate Shell 核心脚本与素材"
 for f in scripts/fetch-upstream.sh scripts/apply-theme.sh scripts/goldengate-provision \
          scripts/goldengate-perftier scripts/goldengate-system-tune scripts/goldengate-layout \
-         scripts/goldengate-appearance scripts/layout.js scripts/setup-goldengate-integration.sh; do
+         scripts/goldengate-appearance scripts/goldengate-dock scripts/layout.js scripts/setup-goldengate-integration.sh; do
   [[ -s "$f" ]] && ok "$f" || fail "缺少: $f"
 done
 for f in scripts/goldengate-provision scripts/goldengate-perftier scripts/goldengate-system-tune \
-         scripts/goldengate-layout scripts/goldengate-appearance scripts/setup-goldengate-integration.sh; do
+         scripts/goldengate-layout scripts/goldengate-appearance scripts/goldengate-dock scripts/setup-goldengate-integration.sh; do
   [[ -x "$f" ]] && ok "$f 可执行" || fail "$f 不可执行"
 done
 for pat in 'cf4df59ce91004f7ea39358b1b8ff917d5c329f7' '839848b9a8a38a92a6936e30c4abe35cc6f2546d' 'WhiteSur-kde' 'MacTahoe-icon-theme'; do
@@ -59,6 +59,15 @@ for pat in 'apply-theme.sh' 'skip-tuning' 'goldengate-provision.desktop' '00-gol
 done
 for pat in 'skip-tuning' 'WhiteSur-kde/install.sh' 'MacTahoe-icon-theme/install.sh' 'plasmoids' 'cursors_scalable'; do
   grep -q "$pat" scripts/apply-theme.sh && ok "apply-theme.sh 含 $pat" || fail "apply-theme.sh 缺少 $pat"
+done
+for pat in 'set size' 'set autohide' 'dock.conf' 'goldengate-layout --tune'; do
+  grep -q "$pat" scripts/goldengate-dock && ok "goldengate-dock 含 $pat" || fail "goldengate-dock 缺少 $pat"
+done
+for pat in 'load_dock_settings' 'DOCK_CONFIG' 'tune_layout' 'GG_DOCK_HEIGHT = ${dock_height}' 'GG_DOCK_AUTOHIDE = ${dock_autohide}'; do
+  grep -q "$pat" scripts/goldengate-layout && ok "goldengate-layout 含 $pat" || fail "goldengate-layout 缺少 $pat"
+done
+for pat in '程序坞' 'QQC2.Slider' 'goldengate-dock get' 'goldengate-dock set size' 'goldengate-dock set autohide' 'dockSliderTimer'; do
+  grep -q "$pat" assets/plasmoids/org.goldengate.status/contents/ui/main.qml && ok "main.qml 含 $pat" || fail "main.qml 缺少 $pat"
 done
 for pat in 'org.goldengate.menubar' 'org.goldengate.status' 'org.goldengate.widgets' \
            'org.kde.plasma.icontasks' 'org.goldengate.dockseparator' 'preferred://browser' 'addWidget("org.goldengate.widgets"'; do

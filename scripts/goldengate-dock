@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# GoldenGate OS — 程序坞（Dock）设置：大小 / 自动隐藏
+#
+# 用法:
+#   goldengate-dock get                      读取当前设置（size=92 / autohide=true|false）
+#   goldengate-dock set size 96              设置 Dock 大小（64–128，像素）
+#   goldengate-dock set autohide on|off      设置自动隐藏
+#   goldengate-dock reset                    恢复默认（92px / 关闭自动隐藏）
+#
+# 设置保存在 ${XDG_CONFIG_HOME:-$HOME/.config}/goldengate/dock.conf，
+# 修改后立即通过 goldengate-layout --tune 应用到正在运行的 Dock，无需重建桌面。
+set -u
+
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/goldengate"
+CONF="$CONFIG_DIR/dock.conf"
+mkdir -p "$CONFIG_DIR"
+
+dock_size=92
+dock_autohide=false
+
+load_dock_conf() {
+  dock_size=92
+  dock_autohide=false
+  if [[ -f "$CONF" ]]; then
+    local key val
+    while IFS='=' read -r key val; do
+      key="${key//[[:space:]]/}"
+      val="${val//[[:space:]]/}"
+      case "$key" in
+        size) [[ "$val" =~ ^[0-9]+$ ]] && dock_size="$val" ;;
+        autohide) [[ "$val" == "true" || "$val" == "1" ]] && dock_autohide=true ;;
+      esac
+    done <"$CONF"
+  fi
+  if (( dock_size < 64 )); then dock_size=64; fi
+  if (( dock_size > 128 )); then dock_size=128; fi
+}
+
+save_dock_conf() {
+  printf 'size=%s\nautohide=%s\n' "$dock_size" "$dock_autohide" >"$CONF.tmp"
+  mv -f "$CONF.tmp" "$CONF"
+}
+
+apply_tune() {
+  if command -v goldengate-layout >/dev/null 2>&1; then
+    goldengate-layout --tune >/dev/null 2>&1 || true
+  fi
+}
+
+load_dock_conf
+cmd="${1:-get}"
+case "$cmd" in
+  get)
+    printf 'size=%s\nautohide=%s\n' "$dock_size" "$dock_autohide"
+    ;;
+  set)
+    key="${2:-}"
+    value="${3:-}"
+    case "$key" in
+      size)
+        [[ "$value" =~ ^[0-9]+$ ]] || { echo "Dock 大小必须是整数: $value" >&2; exit 2; }
+        if (( value < 64 )); then value=64; fi
+        if (( value > 128 )); then value=128; fi
+        dock_size="$value"
+        ;;
+      autohide)
+        case "$value" in
+          on | true | 1) dock_autohide=true ;;
+          off | false | 0) dock_autohide=false ;;
+          *) echo "自动隐藏参数必须是 on/off: $value" >&2; exit 2 ;;
+        esac
+        ;;
+      *)
+        echo "未知设置项: $key（可用: size | autohide）" >&2
+        exit 2
+        ;;
+    esac
+    save_dock_conf
+    apply_tune
+    printf 'size=%s\nautohide=%s\n' "$dock_size" "$dock_autohide"
+    ;;
+  reset)
+    dock_size=92
+    dock_autohide=false
+    save_dock_conf
+    apply_tune
+    printf 'size=%s\nautohide=%s\n' "$dock_size" "$dock_autohide"
+    ;;
+  -h | --help)
+    sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+    ;;
+  *)
+    echo "用法: goldengate-dock get | set size N | set autohide on|off | reset" >&2
+    exit 2
+    ;;
+esac

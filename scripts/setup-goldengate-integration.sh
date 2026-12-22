@@ -33,6 +33,7 @@ install -Dm755 "$SRC/scripts/goldengate-perftier" /usr/local/bin/goldengate-perf
 install -Dm755 "$SRC/scripts/goldengate-system-tune" /usr/local/bin/goldengate-system-tune
 install -Dm755 "$SRC/scripts/goldengate-layout" /usr/local/bin/goldengate-layout
 install -Dm755 "$SRC/scripts/goldengate-appearance" /usr/local/bin/goldengate-appearance
+install -Dm755 "$SRC/scripts/goldengate-dock" /usr/local/bin/goldengate-dock
 install -Dm644 "$SRC/assets/icons/orange.svg" /usr/share/goldengate/orange.svg
 install -Dm644 "$SRC/assets/icons/orange.svg" /usr/share/icons/hicolor/scalable/apps/goldengate-apple.svg
 install -d /usr/share/wallpapers/GoldenGate

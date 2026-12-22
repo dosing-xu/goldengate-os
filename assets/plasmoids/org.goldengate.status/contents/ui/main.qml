@@ -18,6 +18,9 @@ PlasmoidItem {
     property bool hasBattery: false
     property string timeText: ""
     property string dateText: ""
+    property bool dockPageOpen: false
+    property int dockSize: 92
+    property bool dockAutohide: false
 
     function refreshClock() {
         var d = new Date();
@@ -30,6 +33,14 @@ PlasmoidItem {
     Component.onCompleted: {
         refreshClock();
         probeSource.run("sh -c 'ls -d /sys/class/power_supply/BAT* 2>/dev/null | head -1'");
+        dockConfigSource.run("goldengate-dock get");
+    }
+    onExpandedChanged: {
+        if (expanded) {
+            dockConfigSource.run("goldengate-dock get");
+        } else {
+            dockPageOpen = false;
+        }
     }
     Timer {
         interval: 5000
@@ -60,6 +71,33 @@ PlasmoidItem {
         connectedSources: []
         onNewData: function (sourceName, data) {
             execSource.disconnectSource(sourceName);
+        }
+        function run(cmd) {
+            connectSource(cmd);
+        }
+    }
+
+    Plasma5Support.DataSource {
+        id: dockConfigSource
+        engine: "executable"
+        connectedSources: []
+        onNewData: function (sourceName, data) {
+            var out = String(data["Stdout"] || data["stdout"] || "");
+            var lines = out.split("\n");
+            for (var i = 0; i < lines.length; i++) {
+                var line = lines[i].trim();
+                var idx = line.indexOf("=");
+                if (idx <= 0) continue;
+                var key = line.substring(0, idx).trim();
+                var val = line.substring(idx + 1).trim();
+                if (key === "size") {
+                    var n = parseInt(val, 10);
+                    if (!isNaN(n)) root.dockSize = Math.max(64, Math.min(128, n));
+                } else if (key === "autohide") {
+                    root.dockAutohide = (val === "true" || val === "1");
+                }
+            }
+            dockConfigSource.disconnectSource(sourceName);
         }
         function run(cmd) {
             connectSource(cmd);
@@ -248,9 +286,9 @@ PlasmoidItem {
     // ------------------------------------------------------------------ 控制中心
     fullRepresentation: Item {
         implicitWidth: 304
-        implicitHeight: 236
+        implicitHeight: root.dockPageOpen ? 248 : 300
         Layout.preferredWidth: 304
-        Layout.preferredHeight: 236
+        Layout.preferredHeight: root.dockPageOpen ? 248 : 300
 
         component CCTile: Rectangle {
             id: tile
@@ -350,35 +388,38 @@ PlasmoidItem {
             color: "#DB1C1C1E"
             border.width: 1
             border.color: "#24FFFFFF"
+        }
 
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: 14
-                spacing: 10
+        // 控制中心主页
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 14
+            spacing: 10
+            visible: !root.dockPageOpen
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    Text {
-                        text: "控制中心"
-                        color: "#FFFFFF"
-                        font.family: "Inter"
-                        font.pixelSize: 14
-                        font.weight: Font.DemiBold
-                    }
-                    Item { Layout.fillWidth: true }
-                    Text {
-                        text: "GoldenGate"
-                        color: "#73FFFFFF"
-                        font.family: "Inter"
-                        font.pixelSize: 10
-                    }
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    text: "控制中心"
+                    color: "#FFFFFF"
+                    font.family: "Inter"
+                    font.pixelSize: 14
+                    font.weight: Font.DemiBold
                 }
+                Item { Layout.fillWidth: true }
+                Text {
+                    text: "GoldenGate"
+                    color: "#73FFFFFF"
+                    font.family: "Inter"
+                    font.pixelSize: 10
+                }
+            }
 
-                GridLayout {
-                    Layout.fillWidth: true
-                    columns: 2
-                    columnSpacing: 10
-                    rowSpacing: 10
+            GridLayout {
+                Layout.fillWidth: true
+                columns: 2
+                columnSpacing: 10
+                rowSpacing: 10
 
                     CCTile {
                         title: "无线局域网"
@@ -418,6 +459,204 @@ PlasmoidItem {
                         }
                     }
                 }
+            }
+
+            // 程序坞入口
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 52
+                radius: 16
+                color: "#1AFFFFFF"
+                border.width: 1
+                border.color: "#1AFFFFFF"
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 14
+                    anchors.rightMargin: 14
+                    spacing: 10
+
+                    Canvas {
+                        width: 22
+                        height: 18
+                        Layout.preferredWidth: 22
+                        Layout.preferredHeight: 18
+                        onPaint: {
+                            var ctx = getContext("2d");
+                            ctx.reset();
+                            ctx.fillStyle = "rgba(255,255,255,0.16)";
+                            ctx.strokeStyle = "#FFFFFF";
+                            ctx.lineWidth = 1.2;
+                            var x = 1, y = 3, w = 20, h = 12, r = 4;
+                            ctx.beginPath();
+                            ctx.moveTo(x + r, y);
+                            ctx.lineTo(x + w - r, y);
+                            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+                            ctx.lineTo(x + w, y + h - r);
+                            ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+                            ctx.lineTo(x + r, y + h);
+                            ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+                            ctx.lineTo(x, y + r);
+                            ctx.quadraticCurveTo(x, y, x + r, y);
+                            ctx.closePath();
+                            ctx.fill();
+                            ctx.stroke();
+                            ctx.fillStyle = "#FFFFFF";
+                            ctx.beginPath(); ctx.arc(6, 9, 1.6, 0, Math.PI * 2); ctx.fill();
+                            ctx.beginPath(); ctx.arc(11, 9, 1.6, 0, Math.PI * 2); ctx.fill();
+                            ctx.beginPath(); ctx.arc(16, 9, 1.6, 0, Math.PI * 2); ctx.fill();
+                        }
+                    }
+                    ColumnLayout {
+                        spacing: 0
+                        Text {
+                            text: "程序坞"
+                            color: "#FFFFFF"
+                            font.family: "Inter"
+                            font.pixelSize: 12
+                            font.weight: Font.DemiBold
+                        }
+                        Text {
+                            text: "大小 " + root.dockSize + " px" + (root.dockAutohide ? " · 自动隐藏" : "")
+                            color: "#99FFFFFF"
+                            font.family: "Inter"
+                            font.pixelSize: 10
+                        }
+                    }
+                    Item { Layout.fillWidth: true }
+                    Text {
+                        text: "›"
+                        color: "#99FFFFFF"
+                        font.family: "Inter"
+                        font.pixelSize: 18
+                    }
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.dockPageOpen = true
+                }
+            }
+        }
+
+        // 程序坞设置页
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 14
+            spacing: 10
+            visible: root.dockPageOpen
+
+            RowLayout {
+                Layout.fillWidth: true
+                Rectangle {
+                    width: 26
+                    height: 24
+                    radius: 8
+                    color: "#24FFFFFF"
+                    Text {
+                        anchors.centerIn: parent
+                        text: "‹"
+                        color: "#FFFFFF"
+                        font.family: "Inter"
+                        font.pixelSize: 18
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.dockPageOpen = false
+                    }
+                }
+                Text {
+                    text: "程序坞"
+                    color: "#FFFFFF"
+                    font.family: "Inter"
+                    font.pixelSize: 14
+                    font.weight: Font.DemiBold
+                    Layout.leftMargin: 4
+                }
+                Item { Layout.fillWidth: true }
+                Text {
+                    text: "GoldenGate"
+                    color: "#73FFFFFF"
+                    font.family: "Inter"
+                    font.pixelSize: 10
+                }
+            }
+
+            Text {
+                text: "拖动滑块调整 Dock 大小，实时生效并自动保存"
+                color: "#99FFFFFF"
+                font.family: "Inter"
+                font.pixelSize: 10
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    text: "大小"
+                    color: "#E6FFFFFF"
+                    font.family: "Inter"
+                    font.pixelSize: 12
+                }
+                Item { Layout.fillWidth: true }
+                Text {
+                    text: root.dockSize + " px"
+                    color: "#FFFFFF"
+                    font.family: "Inter"
+                    font.pixelSize: 12
+                    font.weight: Font.DemiBold
+                }
+            }
+
+            QQC2.Slider {
+                id: dockSlider
+                Layout.fillWidth: true
+                from: 64
+                to: 128
+                stepSize: 4
+                value: root.dockSize
+                onMoved: {
+                    root.dockSize = Math.round(value);
+                    dockSliderTimer.restart();
+                }
+            }
+
+            Timer {
+                id: dockSliderTimer
+                interval: 140
+                repeat: false
+                onTriggered: execSource.run("goldengate-dock set size " + Math.round(dockSlider.value))
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    text: "自动隐藏"
+                    color: "#E6FFFFFF"
+                    font.family: "Inter"
+                    font.pixelSize: 12
+                }
+                Item { Layout.fillWidth: true }
+                QQC2.Switch {
+                    id: dockAutohideSwitch
+                    checked: root.dockAutohide
+                    onToggled: {
+                        root.dockAutohide = checked;
+                        execSource.run("goldengate-dock set autohide " + (checked ? "on" : "off"));
+                    }
+                }
+            }
+
+            Item { Layout.fillHeight: true }
+
+            Text {
+                text: "设置已保存，重新登录后仍然有效"
+                color: "#66FFFFFF"
+                font.family: "Inter"
+                font.pixelSize: 10
+                Layout.fillWidth: true
             }
         }
     }

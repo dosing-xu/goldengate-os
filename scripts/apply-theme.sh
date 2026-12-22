@@ -165,7 +165,7 @@ install_payload_root() {
   rm -rf "$SHARE/plasmoids"/org.goldengate.*
   cp -r "$src_plasmoids"/org.goldengate.* "$SHARE/plasmoids/"
   cp -f "$src_photos"/*.png "$SHARE/photos/"
-  chmod 755 "$SHARE/scripts/"*.sh "$SHARE/scripts/goldengate-layout" "$SHARE/scripts/goldengate-appearance" 2>/dev/null || true
+  chmod 755 "$SHARE/scripts/"*.sh "$SHARE/scripts/goldengate-layout" "$SHARE/scripts/goldengate-appearance" "$SHARE/scripts/goldengate-dock" 2>/dev/null || true
   cp -f "$src_layout" "$SHARE/layout.js"
   if src_cfg="$(resolve_asset configs)"; then cp -f "$src_cfg"/* "$SHARE/configs/" 2>/dev/null || true; fi
 
@@ -191,6 +191,7 @@ install_payload_root() {
   # 命令行工具
   install -Dm755 "$SHARE/scripts/goldengate-layout" /usr/local/bin/goldengate-layout
   install -Dm755 "$SHARE/scripts/goldengate-appearance" /usr/local/bin/goldengate-appearance
+  install -Dm755 "$SHARE/scripts/goldengate-dock" /usr/local/bin/goldengate-dock
 
   # 应用菜单项（所有用户可见）
   mkdir -p /usr/share/applications
