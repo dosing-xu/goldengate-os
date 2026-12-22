@@ -2,13 +2,15 @@
 # GoldenGate OS — 下载并校验上游主题源码（固定提交，保证可复现）
 # 用法: fetch-upstream.sh <目标目录>
 #   WhiteSur-kde        : Plasma 桌面主题（含 WhiteSurLiquid 液态玻璃变体、Aurorae 窗口装饰、Kvantum、SDDM 主题）
-#   MacTahoe-icon-theme : macOS Tahoe 风格应用图标 + 鼠标指针
+#   WhiteSur-icon-theme : macOS Monterey 风格应用图标（WhiteSur）
+#   MacTahoe-icon-theme : 鼠标指针（仅保留指针部分）
 set -euo pipefail
 
 DEST="${1:?用法: fetch-upstream.sh <目标目录>}"
 mkdir -p "$DEST"
 
 WHITESUR_KDE_SHA="cf4df59ce91004f7ea39358b1b8ff917d5c329f7"
+WHITESUR_ICON_SHA="73d8040da51a9ed74e47c7366e7e9ff437601a5c"
 MACTAHOE_ICON_SHA="839848b9a8a38a92a6936e30c4abe35cc6f2546d"
 
 fetch_repo() {
@@ -41,6 +43,7 @@ fetch_repo() {
 
 mkdir -p "$DEST"
 fetch_repo "WhiteSur-kde"        "vinceliuice/WhiteSur-kde"        "$WHITESUR_KDE_SHA"
+fetch_repo "WhiteSur-icon-theme" "vinceliuice/WhiteSur-icon-theme" "$WHITESUR_ICON_SHA"
 fetch_repo "MacTahoe-icon-theme" "vinceliuice/MacTahoe-icon-theme" "$MACTAHOE_ICON_SHA"
 
 # 校验关键文件确实存在，避免上游改名导致半途失败
@@ -54,7 +57,8 @@ for f in \
   "WhiteSur-kde/Kvantum/WhiteSur/WhiteSurLiquid.kvconfig" \
   "WhiteSur-kde/Kvantum/WhiteSur/WhiteSurLiquidDark.kvconfig" \
   "WhiteSur-kde/sddm/install.sh" \
-  "MacTahoe-icon-theme/install.sh" \
+  "WhiteSur-icon-theme/install.sh" \
+  "WhiteSur-icon-theme/src/apps/scalable/view-app-grid.svg" \
   "MacTahoe-icon-theme/cursors/install.sh"; do
   if [[ ! -e "$DEST/$f" ]]; then
     echo "  [缺少] $DEST/$f" >&2

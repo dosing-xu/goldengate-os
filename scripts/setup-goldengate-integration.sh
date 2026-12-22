@@ -22,7 +22,7 @@ done
 [[ "$(id -u)" -eq 0 ]] || { echo "必须 root 运行" >&2; exit 1; }
 
 # 上游只保留图标/指针/窗口装饰/SDDM 基础资源，桌面壳层与布局由本仓库自研
-if [[ ! -f "$UPSTREAM/WhiteSur-kde/install.sh" || ! -f "$UPSTREAM/MacTahoe-icon-theme/install.sh" ]]; then
+if [[ ! -f "$UPSTREAM/WhiteSur-kde/install.sh" || ! -f "$UPSTREAM/WhiteSur-icon-theme/install.sh" || ! -f "$UPSTREAM/MacTahoe-icon-theme/cursors/install.sh" ]]; then
   echo "[Goldengate] 未找到上游主题资源，开始下载固定版本到 $UPSTREAM"
   bash "$SRC/scripts/fetch-upstream.sh" "$UPSTREAM"
 fi

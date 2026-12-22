@@ -133,7 +133,7 @@ if [[ "$APPEARANCE" == "dark" ]]; then
   PLASMA_THEME="WhiteSurLiquid-dark"
   COLOR_SCHEME="WhiteSurLiquidDark"
   AURORAE_THEME="__aurorae__svg__WhiteSurLiquid-dark"
-  ICON_THEME="MacTahoe-dark"
+  ICON_THEME="WhiteSur-dark"
   CURSOR_THEME="MacTahoe-dark-cursors"
   KVANTUM_THEME="WhiteSurLiquidDark"
   SDDM_THEME="WhiteSur-dark"
@@ -142,7 +142,7 @@ else
   PLASMA_THEME="WhiteSurLiquid"
   COLOR_SCHEME="WhiteSurLiquid"
   AURORAE_THEME="__aurorae__svg__WhiteSurLiquid"
-  ICON_THEME="MacTahoe"
+  ICON_THEME="WhiteSur"
   CURSOR_THEME="MacTahoe-cursors"
   KVANTUM_THEME="WhiteSurLiquid"
   SDDM_THEME="WhiteSur-light"
@@ -345,7 +345,7 @@ EOF
   gg_ok "zram-generator 与 sysctl 调优已写入"
 }
 
-# 桌面视觉层清理：只保留仿苹果 UI（WhiteSurLiquid / MacTahoe / GoldenGate）
+# 桌面视觉层清理：只保留仿苹果 UI（WhiteSurLiquid / WhiteSur 图标 / GoldenGate）
 cleanup_non_apple_visuals_root() {
   local base name d
   gg_step "清理系统桌面视觉层中非仿苹果主题"
@@ -361,7 +361,7 @@ cleanup_non_apple_visuals_root() {
       fi
     done
   done
-  # 图标：系统目录只保留 hicolor 基础；仿苹果的 MacTahoe 在用户目录
+  # 图标：系统目录只保留 hicolor 基础；仿苹果的 WhiteSur 图标在用户目录
   if [[ -d /usr/share/icons ]]; then
     for d in /usr/share/icons/*; do
       [[ -e "$d" || -L "$d" ]] || continue
@@ -399,7 +399,7 @@ cleanup_non_apple_visuals_user() {
       [[ -e "$d" || -L "$d" ]] || continue
       name="$(basename "$d")"
       case "$name" in
-        MacTahoe | MacTahoe-dark | MacTahoe-cursors | MacTahoe-dark-cursors | hicolor) ;;
+        WhiteSur | WhiteSur-dark | WhiteSur-light | MacTahoe-cursors | MacTahoe-dark-cursors | hicolor) ;;
         *) rm -rf "$d" ;;
       esac
     done
@@ -412,7 +412,7 @@ cleanup_non_apple_visuals_user() {
     done
   fi
   [[ "$(id -u)" -eq 0 ]] && chown -R "$TARGET_USER:$TARGET_USER" "$root" "$cfg/Kvantum" 2>/dev/null || true
-  gg_ok "已清理未使用的 WhiteSur/MacTahoe 变体（仅保留 WhiteSurLiquid 系列与 MacTahoe 深/浅套件）"
+  gg_ok "已清理未使用的主题变体（仅保留 WhiteSurLiquid 系列与 WhiteSur 图标 / MacTahoe 指针）"
 }
 
 # ============================================================================
@@ -423,7 +423,7 @@ install_themes_user() {
   [[ "$FORCE_THEME" -eq 1 ]] && need=1
   [[ -f "$TARGET_HOME/.local/share/plasma/look-and-feel/com.github.vinceliuice.WhiteSurLiquid-dark/metadata.json" ]] || need=1
   [[ -f "$TARGET_HOME/.local/share/plasma/desktoptheme/WhiteSurLiquid-dark/metadata.desktop" ]] || need=1
-  [[ -d "$TARGET_HOME/.local/share/icons/MacTahoe-dark" ]] || need=1
+  [[ -d "$TARGET_HOME/.local/share/icons/WhiteSur-dark" ]] || need=1
   [[ -d "$TARGET_HOME/.local/share/icons/MacTahoe-dark-cursors" ]] || need=1
   [[ -d "$TARGET_HOME/.config/Kvantum/WhiteSurLiquid" ]] || need=1
   [[ -d "$TARGET_HOME/.config/Kvantum/WhiteSurLiquidDark" ]] || need=1
@@ -434,15 +434,30 @@ install_themes_user() {
 
   local log="$TARGET_HOME/.cache/goldengate-theme-install.log"
   mkdir -p "$TARGET_HOME/.cache"
-  gg_step "安装主题文件到用户目录（WhiteSur Liquid + MacTahoe 图标/指针）"
+  gg_step "安装主题文件到用户目录（WhiteSur Liquid + WhiteSur 图标 + MacTahoe 指针）"
 
   [[ -f "$UPSTREAM/WhiteSur-kde/install.sh" ]] || gg_die "缺少上游主题：$UPSTREAM/WhiteSur-kde/install.sh"
-  [[ -f "$UPSTREAM/MacTahoe-icon-theme/install.sh" ]] || gg_die "缺少上游主题：$UPSTREAM/MacTahoe-icon-theme/install.sh"
+  [[ -f "$UPSTREAM/WhiteSur-icon-theme/install.sh" ]] || gg_die "缺少上游主题：$UPSTREAM/WhiteSur-icon-theme/install.sh"
+  [[ -f "$UPSTREAM/MacTahoe-icon-theme/cursors/install.sh" ]] || gg_die "缺少上游主题：$UPSTREAM/MacTahoe-icon-theme/cursors/install.sh"
 
   # 以上游脚本原样安装（复制文件 + 生成各变体），输出写入日志
   : >"$log"
   (cd "$UPSTREAM/WhiteSur-kde" && bash ./install.sh) >>"$log" 2>&1 || gg_die "WhiteSur-kde 安装失败，见 $log"
-  (cd "$UPSTREAM/MacTahoe-icon-theme" && bash ./install.sh) >>"$log" 2>&1 || gg_die "MacTahoe 图标安装失败，见 $log"
+  (cd "$UPSTREAM/WhiteSur-icon-theme" && HOME="$TARGET_HOME" bash ./install.sh -d "$TARGET_HOME/.local/share/icons") >>"$log" 2>&1 || gg_die "WhiteSur 图标安装失败，见 $log"
+  # 把 WhiteSur 主题里的苹果 Logo（start-here）换成金门橙子，避免出现苹果商标
+  local start_icon
+  if [[ -f "$SHARE/icons/orange.svg" ]]; then
+    while IFS= read -r -d '' start_icon; do
+      cp -f "$SHARE/icons/orange.svg" "$start_icon"
+    done < <(find "$TARGET_HOME/.local/share/icons" -maxdepth 4 -path '*WhiteSur*/places/*/start-here.svg' -print0 2>/dev/null)
+  fi
+  # 让 Dock 中保留的 KDE 应用也使用 WhiteSur 的 macOS 风格图形（避免 Kate 蓝羽毛、Haruna 默认图标破坏统一感）
+  local icon_root theme_dir
+  for theme_dir in "$TARGET_HOME/.local/share/icons"/WhiteSur "$TARGET_HOME/.local/share/icons"/WhiteSur-light "$TARGET_HOME/.local/share/icons"/WhiteSur-dark; do
+    [[ -d "$theme_dir/apps/scalable" ]] || continue
+    [[ -f "$theme_dir/apps/scalable/text-editor.svg" ]] && cp -f "$theme_dir/apps/scalable/text-editor.svg" "$theme_dir/apps/scalable/kate.svg"
+    [[ -f "$theme_dir/apps/scalable/org.kde.haruna.svg" ]] && cp -f "$theme_dir/apps/scalable/org.kde.haruna.svg" "$theme_dir/apps/scalable/haruna.svg"
+  done
   (cd "$UPSTREAM/MacTahoe-icon-theme/cursors" && bash ./install.sh) >>"$log" 2>&1 || gg_die "MacTahoe 指针安装失败，见 $log"
 
   # 上游把 Liquid 的 Kvantum 配置放在 Kvantum/WhiteSur/ 目录下，名字不是目录名，
@@ -695,7 +710,7 @@ if [[ "$(id -u)" -eq 0 && "$PHASE" != "user" ]]; then
     done
     UPSTREAM="${UPSTREAM:-/var/cache/goldengate/upstream}"
   fi
-  if [[ ! -f "$UPSTREAM/WhiteSur-kde/install.sh" || ! -f "$UPSTREAM/MacTahoe-icon-theme/install.sh" ]]; then
+  if [[ ! -f "$UPSTREAM/WhiteSur-kde/install.sh" || ! -f "$UPSTREAM/WhiteSur-icon-theme/install.sh" || ! -f "$UPSTREAM/MacTahoe-icon-theme/cursors/install.sh" ]]; then
     gg_step "下载上游主题源码（固定版本）→ $UPSTREAM"
     fetch_script="$(resolve_asset scripts/fetch-upstream.sh)" || gg_die "缺少 scripts/fetch-upstream.sh"
     bash "$fetch_script" "$UPSTREAM" || gg_die "上游主题下载失败，请检查网络后重试"

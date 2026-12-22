@@ -391,7 +391,7 @@ rsync -a --delete \
   "$SRC_ROOT"/ /mnt/opt/goldengate/src/
 
 # 复制固定版本的图标 / 窗口装饰 / 登录主题上游资源，供目标系统离线安装与切换外观
-if [[ -f /opt/goldengate/upstream/WhiteSur-kde/install.sh && -f /opt/goldengate/upstream/MacTahoe-icon-theme/install.sh ]]; then
+if [[ -f /opt/goldengate/upstream/WhiteSur-kde/install.sh && -f /opt/goldengate/upstream/WhiteSur-icon-theme/install.sh && -f /opt/goldengate/upstream/MacTahoe-icon-theme/cursors/install.sh ]]; then
   rsync -a --delete /opt/goldengate/upstream/ /mnt/opt/goldengate/upstream/
   gg_ok "桌面图标 / 窗口装饰 / 登录主题资源已复制（离线可用）"
 else

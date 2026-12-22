@@ -1,14 +1,14 @@
 # GoldenGate OS 2.0
 
-基于 **Arch Linux + KDE Plasma 6 (Wayland) + 自研 GoldenGate Shell** 的中文仿 macOS 桌面系统。视觉基线为 **macOS 12 Monterey**：底座复用 KDE Plasma / KWin，桌面壳层（顶栏、菜单栏、状态与控制中心、悬浮 Dock、桌面小组件、登录页品牌层）由本项目自研，窗口装饰、图标与指针采用固定版本的 **WhiteSur-kde** 与 **MacTahoe-icon-theme**，并以**金门橙子**替代苹果 Logo。
+基于 **Arch Linux + KDE Plasma 6 (Wayland) + 自研 GoldenGate Shell** 的中文仿 macOS 桌面系统。视觉基线为 **macOS 12 Monterey**：底座复用 KDE Plasma / KWin，桌面壳层（顶栏、菜单栏、状态与控制中心、悬浮 Dock、桌面小组件、登录页品牌层）由本项目自研，窗口装饰与图标采用固定版本的 **WhiteSur-kde** 与 **WhiteSur-icon-theme**（macOS Monterey 像素级图标），鼠标指针采用 **MacTahoe-icon-theme**，并以**金门橙子**替代苹果 Logo。
 
-> **第三方桌面资源归属**：WhiteSur-kde（`vinceliuice/WhiteSur-kde`，commit `cf4df59`，GPL-3.0）与 MacTahoe-icon-theme（`vinceliuice/MacTahoe-icon-theme`，commit `839848b`）。构建时由 `scripts/fetch-upstream.sh` 按固定 commit 拉取并保留上游 LICENSE；应用入口与布局逻辑为 GoldenGate OS 自研。早期参考过的 Aurora 桌面层已从构建与运行链路移除，`third_party/aurora/` 仅作历史归档保留。
+> **第三方桌面资源归属**：WhiteSur-kde（`vinceliuice/WhiteSur-kde`，commit `cf4df59`，GPL-3.0）、WhiteSur-icon-theme（`vinceliuice/WhiteSur-icon-theme`，commit `73d8040`，GPL-3.0）与 MacTahoe-icon-theme 的指针部分（`vinceliuice/MacTahoe-icon-theme`，commit `839848b`）。构建时由 `scripts/fetch-upstream.sh` 按固定 commit 拉取并保留上游 LICENSE；应用入口与布局逻辑为 GoldenGate OS 自研。早期参考过的 Aurora 桌面层已从构建与运行链路移除，`third_party/aurora/` 仅作历史归档保留。
 
 ## 2.0 相对旧版的变化
 
 | 项目 | 旧版 1.x / 27 | 新版 2.0 |
 |---|---|---|
-| 桌面层 | WhiteSur + MacTahoe 主题拼装 | **自研 GoldenGate Shell** + 固定版本 WhiteSurLiquid / MacTahoe 资源 |
+| 桌面层 | WhiteSur + MacTahoe 主题拼装 | **自研 GoldenGate Shell** + 固定版本 WhiteSurLiquid / WhiteSur 图标 / MacTahoe 指针资源 |
 | 镜像体积 | 约 5.3 GiB（内置 WPS + 微信 + QQ） | 目标约 **2.5–3 GiB**，三款大应用移出主镜像 |
 | 构建速度 | 需在 CI 编译 AUR 大应用，耗时长 | 不再编译大应用；上游主题按固定 commit 拉取，无 AUR 编译 |
 | 性能适配 | 固定配置 | `goldengate-perftier` 按显卡、驱动、分辨率自动分档，并即时重载 KWin 特效 |
@@ -19,8 +19,8 @@
 
 - **底座**：Arch Linux x86_64（`archiso` 构建，UEFI + BIOS 双启动）
 - **显示会话**：KDE Plasma 6 Wayland + SDDM 自动登录
-- **桌面层**：自研 GoldenGate Shell（`status` / `widgets` / `dockseparator` / `launchpad`）+ Plasma 全局菜单（`org.kde.plasma.appmenu`，跟随前台应用切换）+ `scripts/apply-theme.sh` 安装 WhiteSurLiquid 窗口装饰/SDDM 与 MacTahoe 图标/指针
-- **桌面视觉层清理**：`apply-theme.sh` 在安装/清理时移除系统里 Breeze、Oxygen、Air、Adwaita 等非仿苹果桌面主题、图标、壁纸和登录主题；用户主题只保留 `WhiteSurLiquid` 系列与 `MacTahoe` 深/浅图标指针套件
+- **桌面层**：自研 GoldenGate Shell（`status` / `widgets` / `dockseparator` / `launchpad`）+ Plasma 全局菜单（`org.kde.plasma.appmenu`，跟随前台应用切换）+ `scripts/apply-theme.sh` 安装 WhiteSurLiquid 窗口装饰/SDDM 与 WhiteSur 图标 / MacTahoe 指针
+- **桌面视觉层清理**：`apply-theme.sh` 在安装/清理时移除系统里 Breeze、Oxygen、Air、Adwaita 等非仿苹果桌面主题、图标、壁纸和登录主题；用户主题只保留 `WhiteSurLiquid` 系列、`WhiteSur` 深/浅图标套件与 `MacTahoe` 深/浅指针
 - **程序坞设置**：点击右上角控制中心 → “程序坞”，可像 macOS 一样拖动滑块实时调整 Dock 大小（64–128 px，默认 72 px）并开关自动隐藏，设置保存在 `~/.config/goldengate/dock.conf`，下次登录自动恢复
 - **首次登录初始化**：`goldengate-provision` 等待 `plasmashell` 就绪后刷新自研 plasmoid、调用 `goldengate-layout --apply` 应用菜单栏/Dock/桌面小组件/壁纸，配置 fcitx5 中文输入法、关闭空闲自动锁屏、调用性能档位与系统调优脚本；完成后删除自身自启动项
 - **性能档位**：`goldengate-perftier auto|full|balanced|low|status`

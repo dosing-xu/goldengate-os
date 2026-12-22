@@ -24,8 +24,8 @@ for w in wallpaper-01-golden-gate-dawn.png wallpaper-02-liquid-glass-flow.png \
 done
 [[ -s assets/icons/orange.svg ]] && ok "assets/icons/orange.svg（橙子 Logo）" || fail "缺少 orange.svg"
 grep -q '#FFA223' assets/icons/orange.svg && ok "orange.svg 为橙色橙子" || fail "orange.svg 颜色不正确"
-[[ -s assets/icons/launchpad.svg ]] && ok "assets/icons/launchpad.svg（macOS 启动台图标）" || fail "缺少 launchpad.svg"
-[[ "$(grep -c 'rx="3.4"' assets/icons/launchpad.svg)" -eq 9 ]] && grep -q '7BF07A\|FFEB66\|FF6A5E\|CB7CFF\|55B5FF' assets/icons/launchpad.svg && ok "launchpad.svg 为 3×3 彩色圆角块" || fail "launchpad.svg 内容不正确"
+[[ -s assets/icons/launchpad.svg ]] && ok "assets/icons/launchpad.svg（macOS Monterey 启动台图标）" || fail "缺少 launchpad.svg"
+grep -q '#68d848' assets/icons/launchpad.svg && grep -q 'view-app-grid\|linearGradient' assets/icons/launchpad.svg && ok "launchpad.svg 为 WhiteSur Monterey 3×3 彩色磁贴" || fail "launchpad.svg 内容不正确"
 [[ -s assets/icons/store.svg ]] && ok "assets/icons/store.svg（自研 App Store 图标）" || fail "缺少 store.svg"
 grep -q '4FC3FF\|0A84FF' assets/icons/store.svg && ok "store.svg 为蓝色 macOS App Store 风格" || fail "store.svg 内容不正确"
 for f in apps/goldengate-store/goldengate-store.py apps/goldengate-store/org.goldengate.store.desktop; do
@@ -55,7 +55,7 @@ for f in scripts/goldengate-provision scripts/goldengate-perftier scripts/golden
          scripts/goldengate-layout scripts/goldengate-appearance scripts/goldengate-dock scripts/setup-goldengate-integration.sh; do
   [[ -x "$f" ]] && ok "$f 可执行" || fail "$f 不可执行"
 done
-for pat in 'cf4df59ce91004f7ea39358b1b8ff917d5c329f7' '839848b9a8a38a92a6936e30c4abe35cc6f2546d' 'WhiteSur-kde' 'MacTahoe-icon-theme'; do
+for pat in 'cf4df59ce91004f7ea39358b1b8ff917d5c329f7' '73d8040da51a9ed74e47c7366e7e9ff437601a5c' '839848b9a8a38a92a6936e30c4abe35cc6f2546d' 'WhiteSur-kde' 'WhiteSur-icon-theme' 'MacTahoe-icon-theme'; do
   grep -q "$pat" scripts/fetch-upstream.sh && ok "fetch-upstream.sh 含 $pat" || fail "fetch-upstream.sh 缺少 $pat"
 done
 for pat in 'goldengate-layout --apply' 'org.goldengate' 'goldengate-perftier auto' 'goldengate-system-tune' 'provisioned' 'fcitx5'; do
@@ -71,10 +71,10 @@ for pat in 'apply-theme.sh' 'skip-tuning' 'goldengate-provision.desktop' '00-gol
            '99-goldengate-zram-swappiness.rules' '90-goldengate-vm-kwin'; do
   grep -q "$pat" scripts/setup-goldengate-integration.sh && ok "集成脚本含 $pat" || fail "集成脚本缺少 $pat"
 done
-for pat in 'skip-tuning' 'WhiteSur-kde/install.sh' 'MacTahoe-icon-theme/install.sh' 'plasmoids' 'cursors_scalable'; do
+for pat in 'skip-tuning' 'WhiteSur-kde/install.sh' 'WhiteSur-icon-theme/install.sh' 'MacTahoe-icon-theme/cursors/install.sh' 'plasmoids' 'cursors_scalable'; do
   grep -q "$pat" scripts/apply-theme.sh && ok "apply-theme.sh 含 $pat" || fail "apply-theme.sh 缺少 $pat"
 done
-for pat in 'cleanup_non_apple_visuals_root' 'cleanup_non_apple_visuals_user' '--cleanup-visuals' '/usr/share/plasma/desktoptheme' '/usr/share/plasma/look-and-feel' '/usr/share/sddm/themes' 'WhiteSurLiquid-dark' 'MacTahoe-dark-cursors'; do
+for pat in 'cleanup_non_apple_visuals_root' 'cleanup_non_apple_visuals_user' '--cleanup-visuals' '/usr/share/plasma/desktoptheme' '/usr/share/plasma/look-and-feel' '/usr/share/sddm/themes' 'WhiteSurLiquid-dark' 'WhiteSur-dark' 'MacTahoe-dark-cursors'; do
   grep -q -- "$pat" scripts/apply-theme.sh && ok "apply-theme.sh 清理逻辑含 $pat" || fail "apply-theme.sh 清理逻辑缺少 $pat"
 done
 for pat in 'set size' 'set autohide' 'dock.conf' 'goldengate-layout --tune'; do
