@@ -107,6 +107,16 @@ cat >/etc/udev/rules.d/99-goldengate-zram-swappiness.rules <<'UDEVEOF'
 ACTION=="change", KERNEL=="zram0", ATTR{initstate}=="1", SYSCTL{vm.swappiness}="10"
 UDEVEOF
 
+# 软件源镜像：国内优先（阿里云 / 清华 / 中科大），官方镜像兜底
+cat >/etc/pacman.d/mirrorlist <<'MIRROR_EOF'
+## GoldenGate OS 2.0 mirrorlist
+## 中国镜像优先（低延迟），官方 CDN 兜底
+Server = https://mirrors.aliyun.com/archlinux/$repo/os/$arch
+Server = https://mirrors.tuna.tsinghua.edu.cn/archlinux/$repo/os/$arch
+Server = https://mirrors.ustc.edu.cn/archlinux/$repo/os/$arch
+Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch
+MIRROR_EOF
+
 # 应用自研桌面主题与用户配置（跳过旧版调优；Aurora 不再参与）
 GOLDENGATE_SHARE=/usr/local/share/goldengate bash "$SRC/scripts/apply-theme.sh" \
   --user "$USER_NAME" --home "$USER_HOME" --src "$SRC" --upstream "$UPSTREAM" \

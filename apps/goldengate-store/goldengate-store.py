@@ -316,6 +316,7 @@ class StoreWindow(Gtk.Window):
         self.desktop_by_pkg = {}
         self.sync_done = False
         self.toast_timer = None
+        self.pending = set()
 
         self._build_ui()
 
@@ -590,7 +591,7 @@ class StoreWindow(Gtk.Window):
             btn.set_label("获取")
             btn.connect("clicked", self._on_install, app)
         # 正在安装/排队的包保持状态
-        if app["pkg"] in getattr(self, "pending", set()):
+        if app["pkg"] in self.pending:
             btn.set_sensitive(False)
             btn.set_label("安装中…")
         return card
@@ -621,8 +622,6 @@ class StoreWindow(Gtk.Window):
         pkg = app["pkg"]
         if pkg in self.pending:
             return
-        if not hasattr(self, "pending"):
-            self.pending = set()
         self.pending.add(pkg)
         btn.set_sensitive(False)
         btn.set_label("安装中…")
@@ -683,8 +682,6 @@ class StoreWindow(Gtk.Window):
             self.status_label.set_text("软件源同步失败，安装时可能无法获取最新索引")
 
     def _on_install_done(self, pkg, ok, out):
-        if not hasattr(self, "pending"):
-            self.pending = set()
         self.pending.discard(pkg)
         app = self.app_by_pkg.get(pkg) or {"pkg": pkg, "name": pkg, "desktop": ""}
         btn = self.button_for_pkg.get(pkg)

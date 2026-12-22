@@ -37,6 +37,7 @@ grep -q 'packagekit-qt6\|^packagekit$' scripts/packages.sh && fail "packages.sh 
 grep -q 'python-gobject' scripts/packages.sh && grep -q '^gtk3$' scripts/packages.sh && grep -q 'archlinux-appstream-data' scripts/packages.sh && ok "应用商店运行依赖已入包清单" || fail "应用商店运行依赖缺失"
 grep -q 'goldengate-store' scripts/setup-goldengate-integration.sh && ok "集成脚本安装自研应用商店" || fail "集成脚本未安装应用商店"
 grep -q 'NOPASSWD: /usr/bin/pacman' scripts/setup-goldengate-integration.sh && ok "应用商店 pacman 授权已配置" || fail "缺少应用商店 pacman 授权"
+grep -q 'mirrors.aliyun.com/archlinux' scripts/setup-goldengate-integration.sh && ok "国内 Arch 镜像已配置" || fail "缺少国内 Arch 镜像配置"
 [[ ! -e assets/icons/apple.svg ]] && ok "已移除苹果 Logo 素材" || fail "apple.svg 仍存在"
 [[ -s assets/icons/avatar.png ]] && ok "assets/icons/avatar.png" || fail "缺少 avatar.png"
 for f in third_party/aurora/NOTICE.md third_party/aurora/LICENSE third_party/aurora/UPSTREAM.md; do
