@@ -30,6 +30,7 @@ SKIP_SDDM=0
 SKIP_TUNING=0
 FORCE_THEME=0
 PHASE="auto"
+CLEANUP_ONLY=0
 
 usage() {
   cat <<'EOF'
@@ -45,6 +46,7 @@ usage() {
   --skip-sddm            不改 SDDM 登录主题
   --skip-tuning          不写入旧版 zram/sysctl 调优（由 GoldenGate 2.0 性能脚本接管）
   --force-theme          强制重新安装主题文件
+  --cleanup-visuals      只清理桌面视觉层里非仿苹果的主题/图标/壁纸（root 运行会同时清理系统与用户目录）
   -h, --help             显示帮助
 EOF
 }
@@ -63,6 +65,7 @@ while [[ $# -gt 0 ]]; do
     --skip-sddm) SKIP_SDDM=1; shift ;;
     --skip-tuning) SKIP_TUNING=1; shift ;;
     --force-theme) FORCE_THEME=1; shift ;;
+    --cleanup-visuals) CLEANUP_ONLY=1; shift ;;
     --phase) PHASE="${2:?}"; shift 2 ;;
     -h | --help) usage; exit 0 ;;
     *) gg_die "未知参数: $1（--help 查看用法）" ;;
@@ -341,6 +344,76 @@ EOF
   gg_ok "zram-generator 与 sysctl 调优已写入"
 }
 
+# 桌面视觉层清理：只保留仿苹果 UI（WhiteSurLiquid / MacTahoe / GoldenGate）
+cleanup_non_apple_visuals_root() {
+  local base name d
+  gg_step "清理系统桌面视觉层中非仿苹果主题"
+  for base in /usr/share/wallpapers /usr/share/sddm/themes; do
+    [[ -d "$base" ]] || continue
+    for d in "$base"/*; do
+      [[ -e "$d" || -L "$d" ]] || continue
+      name="$(basename "$d")"
+      if [[ "$base" == /usr/share/wallpapers ]]; then
+        [[ "$name" == "GoldenGate" ]] || rm -rf "$d"
+      else
+        case "$name" in WhiteSur-dark | WhiteSur-light) ;; *) rm -rf "$d" ;; esac
+      fi
+    done
+  done
+  # 图标：系统目录只保留 hicolor 基础；仿苹果的 MacTahoe 在用户目录
+  if [[ -d /usr/share/icons ]]; then
+    for d in /usr/share/icons/*; do
+      [[ -e "$d" || -L "$d" ]] || continue
+      [[ "$(basename "$d")" == "hicolor" ]] || rm -rf "$d"
+    done
+  fi
+  rm -rf /usr/share/plasma/desktoptheme/* 2>/dev/null || true
+  rm -rf /usr/share/plasma/look-and-feel/* 2>/dev/null || true
+  gg_ok "已清理系统非仿苹果主题（保留 GoldenGate 壁纸、WhiteSur SDDM、hicolor 基础图标）"
+}
+
+cleanup_non_apple_visuals_user() {
+  local root="$TARGET_HOME/.local/share" cfg="$TARGET_HOME/.config" d name sub
+  gg_step "清理用户主题中的非仿苹果变体"
+  for sub in plasma/desktoptheme plasma/look-and-feel; do
+    [[ -d "$root/$sub" ]] || continue
+    for d in "$root/$sub"/*; do
+      [[ -e "$d" || -L "$d" ]] || continue
+      name="$(basename "$d")"
+      case "$name" in
+        WhiteSurLiquid | WhiteSurLiquid-dark | com.github.vinceliuice.WhiteSurLiquid | com.github.vinceliuice.WhiteSurLiquid-dark) ;;
+        *) rm -rf "$d" ;;
+      esac
+    done
+  done
+  if [[ -d "$root/aurorae/themes" ]]; then
+    for d in "$root/aurorae/themes"/WhiteSur*; do
+      [[ -e "$d" || -L "$d" ]] || continue
+      name="$(basename "$d")"
+      case "$name" in WhiteSurLiquid*) ;; *) rm -rf "$d" ;; esac
+    done
+  fi
+  if [[ -d "$root/icons" ]]; then
+    for d in "$root/icons"/*; do
+      [[ -e "$d" || -L "$d" ]] || continue
+      name="$(basename "$d")"
+      case "$name" in
+        MacTahoe | MacTahoe-dark | MacTahoe-cursors | MacTahoe-dark-cursors | hicolor) ;;
+        *) rm -rf "$d" ;;
+      esac
+    done
+  fi
+  if [[ -d "$cfg/Kvantum" ]]; then
+    for d in "$cfg/Kvantum"/*; do
+      [[ -e "$d" || -L "$d" ]] || continue
+      name="$(basename "$d")"
+      case "$name" in WhiteSurLiquid | WhiteSurLiquidDark | kvantum.kvconfig) ;; *) rm -rf "$d" ;; esac
+    done
+  fi
+  [[ "$(id -u)" -eq 0 ]] && chown -R "$TARGET_USER:$TARGET_USER" "$root" "$cfg/Kvantum" 2>/dev/null || true
+  gg_ok "已清理未使用的 WhiteSur/MacTahoe 变体（仅保留 WhiteSurLiquid 系列与 MacTahoe 深/浅套件）"
+}
+
 # ============================================================================
 # 第二阶段：目标用户 —— 主题文件 + KDE 配置 + 自启动布局
 # ============================================================================
@@ -597,6 +670,19 @@ run_layout_if_possible() {
 # ============================================================================
 # 主流程
 # ============================================================================
+if [[ "$CLEANUP_ONLY" -eq 1 ]]; then
+  if [[ "$(id -u)" -eq 0 && "$PHASE" != "user" ]]; then
+    cleanup_non_apple_visuals_root
+    [[ -f "$SHARE/scripts/apply-theme.sh" ]] || gg_die "找不到 $SHARE/scripts/apply-theme.sh，无法清理用户主题"
+    gg_run_as_user "$TARGET_USER" "$TARGET_HOME" env HOME="$TARGET_HOME" \
+      bash "$SHARE/scripts/apply-theme.sh" --phase user --cleanup-visuals \
+        --user "$TARGET_USER" --home "$TARGET_HOME"
+  else
+    cleanup_non_apple_visuals_user
+  fi
+  exit 0
+fi
+
 if [[ "$(id -u)" -eq 0 && "$PHASE" != "user" ]]; then
   # ---------- root：先做系统级 ----------
   install_payload_root
@@ -621,6 +707,7 @@ if [[ "$(id -u)" -eq 0 && "$PHASE" != "user" ]]; then
   fi
 
   install_sddm_root
+  cleanup_non_apple_visuals_root
   if [[ "$SKIP_TUNING" -eq 1 ]]; then
     gg_info "跳过旧版 zram/sysctl 调优（由 Goldengate 2.0 性能脚本接管）"
   else
@@ -640,6 +727,7 @@ fi
 
 # ---------- 用户阶段（root 通过 --phase user 进入，或普通用户直接运行）----------
 FORCE_THEME="$FORCE_THEME" install_themes_user
+cleanup_non_apple_visuals_user
 
 # 壁纸回退（用户阶段再确认一次）
 if [[ ! -f "$SHARE/wallpapers/$WALLPAPER" ]]; then

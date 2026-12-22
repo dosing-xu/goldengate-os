@@ -60,6 +60,9 @@ done
 for pat in 'skip-tuning' 'WhiteSur-kde/install.sh' 'MacTahoe-icon-theme/install.sh' 'plasmoids' 'cursors_scalable'; do
   grep -q "$pat" scripts/apply-theme.sh && ok "apply-theme.sh 含 $pat" || fail "apply-theme.sh 缺少 $pat"
 done
+for pat in 'cleanup_non_apple_visuals_root' 'cleanup_non_apple_visuals_user' '--cleanup-visuals' '/usr/share/plasma/desktoptheme' '/usr/share/plasma/look-and-feel' '/usr/share/sddm/themes' 'WhiteSurLiquid-dark' 'MacTahoe-dark-cursors'; do
+  grep -q -- "$pat" scripts/apply-theme.sh && ok "apply-theme.sh 清理逻辑含 $pat" || fail "apply-theme.sh 清理逻辑缺少 $pat"
+done
 for pat in 'set size' 'set autohide' 'dock.conf' 'goldengate-layout --tune'; do
   grep -q "$pat" scripts/goldengate-dock && ok "goldengate-dock 含 $pat" || fail "goldengate-dock 缺少 $pat"
 done

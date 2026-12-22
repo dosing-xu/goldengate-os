@@ -20,6 +20,7 @@
 - **底座**：Arch Linux x86_64（`archiso` 构建，UEFI + BIOS 双启动）
 - **显示会话**：KDE Plasma 6 Wayland + SDDM 自动登录
 - **桌面层**：自研 GoldenGate Shell（`org.goldengate.menubar` / `status` / `widgets` / `dockseparator`）+ `scripts/apply-theme.sh` 安装 WhiteSurLiquid 窗口装饰/SDDM 与 MacTahoe 图标/指针
+- **桌面视觉层清理**：`apply-theme.sh` 在安装/清理时移除系统里 Breeze、Oxygen、Air、Adwaita 等非仿苹果桌面主题、图标、壁纸和登录主题；用户主题只保留 `WhiteSurLiquid` 系列与 `MacTahoe` 深/浅图标指针套件
 - **程序坞设置**：点击右上角控制中心 → “程序坞”，可像 macOS 一样拖动滑块实时调整 Dock 大小（64–128 px，默认 92 px）并开关自动隐藏，设置保存在 `~/.config/goldengate/dock.conf`，下次登录自动恢复
 - **首次登录初始化**：`goldengate-provision` 等待 `plasmashell` 就绪后刷新自研 plasmoid、调用 `goldengate-layout --apply` 应用菜单栏/Dock/桌面小组件/壁纸，配置 fcitx5 中文输入法、关闭空闲自动锁屏、调用性能档位与系统调优脚本；完成后删除自身自启动项
 - **性能档位**：`goldengate-perftier auto|full|balanced|low|status`
