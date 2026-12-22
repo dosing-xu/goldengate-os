@@ -17,7 +17,7 @@
 //   GG_MENU_ICON        Kickoff 菜单图标名（默认 goldengate-apple）
 //   GG_TOPBAR_HEIGHT    顶栏高度（像素，默认 26）
 //   GG_DOCK_HEIGHT      Dock 高度（像素，默认 92）
-//   GG_DOCK_AUTOHIDE    true 时 Dock 自动避让窗口（默认 false，常驻显示）
+//   GG_DOCK_AUTOHIDE    true 时 Dock 自动隐藏（默认 false，常驻显示）
 //   GG_TUNE_ONLY        true 时只做面板最终调校（不重建）
 // ============================================================================
 (function () {
@@ -56,7 +56,7 @@
             dock.alignment = "center";
             dock.floating = true;
             dock.opacity = "translucent";
-            dock.hiding = dockAutohide ? "dodgewindows" : "none";
+            dock.hiding = dockAutohide ? "autohide" : "none";
         }
         out("tuned top h=" + (top ? top.height : "none") + " | bottom h=" + (dock ? dock.height : "none"));
     }
@@ -122,7 +122,7 @@
     dock.floating = true;
     dock.floatingApplets = true;
     dock.opacity = "translucent";
-    dock.hiding = dockAutohide ? "dodgewindows" : "none";
+    dock.hiding = dockAutohide ? "autohide" : "none";
 
     // 4.1  图标任务管理器：macOS 12 Monterey 风格 Dock 的 11 个常驻应用（访达/浏览器/终端/编辑/图库/视频/计算器/截屏/活动监视/设置/App Store）
     var tasks = dock.addWidget("org.kde.plasma.icontasks");

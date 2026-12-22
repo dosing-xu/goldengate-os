@@ -69,9 +69,10 @@ done
 for pat in 'load_dock_settings' 'DOCK_CONFIG' 'tune_layout' 'GG_DOCK_HEIGHT = ${dock_height}' 'GG_DOCK_AUTOHIDE = ${dock_autohide}'; do
   grep -q "$pat" scripts/goldengate-layout && ok "goldengate-layout 含 $pat" || fail "goldengate-layout 缺少 $pat"
 done
-for pat in '程序坞' 'QQC2.Slider' 'goldengate-dock get' 'goldengate-dock set size' 'goldengate-dock set autohide' 'dockSliderTimer'; do
+for pat in '程序坞' 'QQC2.Slider' 'goldengate-dock get' 'goldengate-dock set size' 'goldengate-dock set autohide' 'dockSliderTimer' 'dockAutohideSwitch'; do
   grep -q "$pat" assets/plasmoids/org.goldengate.status/contents/ui/main.qml && ok "main.qml 含 $pat" || fail "main.qml 缺少 $pat"
 done
+grep -q 'dock.hiding = dockAutohide ? "autohide" : "none"' scripts/layout.js && ok "layout.js 自动隐藏使用 autohide" || fail "layout.js 自动隐藏模式不对"
 for pat in 'org.goldengate.menubar' 'org.goldengate.status' 'org.goldengate.widgets' \
            'org.kde.plasma.icontasks' 'org.goldengate.dockseparator' 'preferred://browser' 'addWidget("org.goldengate.widgets"'; do
   grep -q "$pat" scripts/layout.js && ok "layout.js 含 $pat" || fail "layout.js 缺少 $pat"
@@ -82,6 +83,36 @@ done
 for f in assets/plasmoids/org.goldengate.*/contents/ui/main.qml; do
   [[ -s "$f" ]] && ok "$f" || fail "缺少 $f"
 done
+if python3 - <<'PY'
+import glob, sys
+bad = []
+for path in sorted(glob.glob('assets/plasmoids/org.goldengate.*/contents/ui/main.qml')):
+    s = open(path, encoding='utf-8').read()
+    depth = 0; i = 0; instr = False; esc = False; block = False; linecmt = False
+    while i < len(s):
+        c = s[i]; n = s[i+1] if i+1 < len(s) else ''
+        if c == '\n': linecmt = False
+        if linecmt: i += 1; continue
+        if block:
+            if c == '*' and n == '/': block = False; i += 2; continue
+            i += 1; continue
+        if instr:
+            if esc: esc = False
+            elif c == '\\': esc = True
+            elif c == '"': instr = False
+            i += 1; continue
+        if c == '/' and n == '/': linecmt = True; i += 2; continue
+        if c == '/' and n == '*': block = True; i += 2; continue
+        if c == '"': instr = True; i += 1; continue
+        if c == '{': depth += 1
+        elif c == '}':
+            depth -= 1
+            if depth < 0: break
+        i += 1
+    if depth != 0: bad.append(path + ' depth=' + str(depth))
+sys.exit(1 if bad else 0)
+PY
+then ok "QML 大括号平衡"; else fail "QML 大括号不平衡"; fi
 grep -q 'macOS 12 Monterey' assets/plasmoids/org.goldengate.status/contents/ui/main.qml && ok "状态栏以 macOS 12 Monterey 为基线" || fail "状态栏基线文案未更新"
 grep -q 'hasBattery' assets/plasmoids/org.goldengate.status/contents/ui/main.qml && ok "桌面主机自动隐藏电池图标" || fail "状态栏缺少电池自适应隐藏"
 

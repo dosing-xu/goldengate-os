@@ -36,7 +36,7 @@ PlasmoidItem {
         dockConfigSource.run("goldengate-dock get");
     }
     onExpandedChanged: {
-        if (expanded) {
+        if (root.expanded) {
             dockConfigSource.run("goldengate-dock get");
         } else {
             dockPageOpen = false;
@@ -638,12 +638,34 @@ PlasmoidItem {
                     font.pixelSize: 12
                 }
                 Item { Layout.fillWidth: true }
-                QQC2.Switch {
+                // macOS 风格开关（不依赖可能缺失的 QQC2 控件样式）
+                Rectangle {
                     id: dockAutohideSwitch
-                    checked: root.dockAutohide
-                    onToggled: {
-                        root.dockAutohide = checked;
-                        execSource.run("goldengate-dock set autohide " + (checked ? "on" : "off"));
+                    width: 42
+                    height: 24
+                    radius: 12
+                    color: root.dockAutohide ? "#0A84FF" : "#59FFFFFF"
+                    border.width: 1
+                    border.color: root.dockAutohide ? "#00000000" : "#33FFFFFF"
+
+                    Rectangle {
+                        width: 20
+                        height: 20
+                        radius: 10
+                        y: 2
+                        x: root.dockAutohide ? parent.width - width - 2 : 2
+                        color: "#FFFFFF"
+                        Behavior on x {
+                            NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+                        }
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            root.dockAutohide = !root.dockAutohide;
+                            execSource.run("goldengate-dock set autohide " + (root.dockAutohide ? "on" : "off"));
+                        }
                     }
                 }
             }
