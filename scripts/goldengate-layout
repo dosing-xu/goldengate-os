@@ -17,13 +17,13 @@ CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}"
 AUTOSTART_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/goldengate-layout.desktop"
 LOG_FILE="$CACHE_DIR/goldengate-layout.log"
 DOCK_CONFIG="$CONFIG_DIR/dock.conf"
-dock_height=92
+dock_height=72
 dock_autohide=false
 mkdir -p "$CONFIG_DIR" "$CACHE_DIR"
 
 # 读取程序坞设置（Dock 大小 / 自动隐藏），goldengate-dock 写入同一文件
 load_dock_settings() {
-  dock_height=92
+  dock_height=72
   dock_autohide=false
   if [[ -f "$DOCK_CONFIG" ]]; then
     local key val
@@ -130,7 +130,7 @@ $(cat "$SHARE/layout.js")"
   rc=$?
   log "apply rc=$rc dock=${dock_height}px autohide=${dock_autohide} out=$(printf '%s' "$out" | tr '\n' ' ')"
 
-  # 等视图初始化完成后第二遍调校（顶栏 26px / Dock 读取用户设置，默认 92px 悬浮居中）
+  # 等视图初始化完成后第二遍调校（顶栏 26px / Dock 读取用户设置，默认 72px 悬浮居中）
   sleep 1
   tune_layout
 

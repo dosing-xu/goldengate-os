@@ -19,7 +19,7 @@ PlasmoidItem {
     property string timeText: ""
     property string dateText: ""
     property bool dockPageOpen: false
-    property int dockSize: 92
+    property int dockSize: 72
     property bool dockAutohide: false
 
     function refreshClock() {

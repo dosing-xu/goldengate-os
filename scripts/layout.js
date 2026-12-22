@@ -2,7 +2,7 @@
 // GoldenGate OS — macOS 12 Monterey 像素级桌面外壳布局脚本
 //
 // 通过 org.kde.PlasmaShell.evaluateScript (D-Bus) 在运行中的 plasmashell 里执行：
-//   - 顶部菜单栏：Apple 菜单(Kickoff) + 自定义访达菜单栏(org.goldengate.menubar)
+//   - 顶部菜单栏：Apple 菜单(Kickoff) + 全局动态菜单(org.kde.plasma.appmenu，随前台应用切换)
 //                 + 弹簧 + 自定义状态栏(org.goldengate.status：Wi-Fi/电池/聚焦/控制中心/中文日期时间)
 //   - 底部悬浮 Dock：icontasks(14 个 macOS 风格应用图标) + 分隔符 + 回收站
 //   - 桌面左上角小组件：日历 + 天气 + 照片卡片(org.goldengate.widgets)
@@ -16,7 +16,7 @@
 //   GG_WALLPAPER        壁纸绝对路径
 //   GG_MENU_ICON        Kickoff 菜单图标名（默认 goldengate-apple）
 //   GG_TOPBAR_HEIGHT    顶栏高度（像素，默认 26）
-//   GG_DOCK_HEIGHT      Dock 高度（像素，默认 92）
+//   GG_DOCK_HEIGHT      Dock 高度（像素，默认 72）
 //   GG_DOCK_AUTOHIDE    true 时 Dock 自动隐藏（默认 false，常驻显示）
 //   GG_TUNE_ONLY        true 时只做面板最终调校（不重建）
 // ============================================================================
@@ -26,7 +26,7 @@
     var wallpaper    = (typeof GG_WALLPAPER !== "undefined") ? String(GG_WALLPAPER) : "";
     var menuIcon     = (typeof GG_MENU_ICON !== "undefined") ? String(GG_MENU_ICON) : "goldengate-apple";
     var topBarHeight = (typeof GG_TOPBAR_HEIGHT !== "undefined") ? Number(GG_TOPBAR_HEIGHT) : 26;
-    var dockHeight   = (typeof GG_DOCK_HEIGHT !== "undefined") ? Number(GG_DOCK_HEIGHT) : 92;
+    var dockHeight   = (typeof GG_DOCK_HEIGHT !== "undefined") ? Number(GG_DOCK_HEIGHT) : 72;
     var dockAutohide = (typeof GG_DOCK_AUTOHIDE !== "undefined") ? Boolean(GG_DOCK_AUTOHIDE) : false;
     var tuneOnly     = (typeof GG_TUNE_ONLY !== "undefined") ? Boolean(GG_TUNE_ONLY) : false;
 
@@ -104,8 +104,8 @@
     kickoff.currentConfigGroup = ["Shortcuts"];
     kickoff.writeConfig("global", "Alt+F1");
 
-    // 3.2  访达菜单栏（访达 · 文件 · 编辑 · 显示 · 前往 · 窗口 · 帮助）
-    top.addWidget("org.goldengate.menubar");
+    // 3.2  Plasma 全局菜单（跟随前台应用的动态菜单；旧静态访达栏已移除）
+    top.addWidget("org.kde.plasma.appmenu");
 
     // 3.3  弹簧：把状态栏推到最右侧
     top.addWidget("org.kde.plasma.panelspacer");
@@ -113,7 +113,7 @@
     // 3.4  状态栏（Wi-Fi / 电池 / 聚焦搜索 / 控制中心 / 中文日期时间）
     top.addWidget("org.goldengate.status");
 
-    // ---- 4. 底部悬浮 Dock（液态玻璃圆角底座，居中，92px 大图标）---------------
+    // ---- 4. 底部悬浮 Dock（液态玻璃圆角底座，居中，72px，贴近 macOS 比例）-------
     var dock = new Panel;
     dock.location = "bottom";
     dock.alignment = "center";
@@ -127,7 +127,7 @@
     // 4.0  自研 macOS 启动台（Launchpad）：点击弹出全屏应用网格，可搜索/浏览全部应用
     dock.addWidget("org.goldengate.launchpad");
 
-    // 4.1  图标任务管理器：macOS 12 Monterey 风格 Dock 的 11 个常驻应用（访达/浏览器/终端/编辑/图库/视频/计算器/截屏/活动监视/设置/自研 App Store）
+    // 4.1  图标任务管理器：macOS 12 Monterey 风格 Dock（访达/浏览器/终端/编辑/图库/视频/计算器/截屏/活动监视/设置/自研 App Store）
     var tasks = dock.addWidget("org.kde.plasma.icontasks");
     tasks.currentConfigGroup = ["General"];
     tasks.writeConfig("launchers", [

@@ -2,10 +2,10 @@
 # GoldenGate OS — 程序坞（Dock）设置：大小 / 自动隐藏
 #
 # 用法:
-#   goldengate-dock get                      读取当前设置（size=92 / autohide=true|false）
+#   goldengate-dock get                      读取当前设置（size=72 / autohide=true|false）
 #   goldengate-dock set size 96              设置 Dock 大小（64–128，像素）
 #   goldengate-dock set autohide on|off      设置自动隐藏
-#   goldengate-dock reset                    恢复默认（92px / 关闭自动隐藏）
+#   goldengate-dock reset                    恢复默认（72px / 关闭自动隐藏）
 #
 # 设置保存在 ${XDG_CONFIG_HOME:-$HOME/.config}/goldengate/dock.conf，
 # 修改后立即通过 goldengate-layout --tune 应用到正在运行的 Dock，无需重建桌面。
@@ -15,11 +15,11 @@ CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/goldengate"
 CONF="$CONFIG_DIR/dock.conf"
 mkdir -p "$CONFIG_DIR"
 
-dock_size=92
+dock_size=72
 dock_autohide=false
 
 load_dock_conf() {
-  dock_size=92
+  dock_size=72
   dock_autohide=false
   if [[ -f "$CONF" ]]; then
     local key val
@@ -80,7 +80,7 @@ case "$cmd" in
     printf 'size=%s\nautohide=%s\n' "$dock_size" "$dock_autohide"
     ;;
   reset)
-    dock_size=92
+    dock_size=72
     dock_autohide=false
     save_dock_conf
     apply_tune

@@ -137,6 +137,7 @@ python-pillow
 python-gobject
 python-cairo
 gtk3
+appmenu-gtk-module
 archlinux-appstream-data
 tar
 pacman-contrib

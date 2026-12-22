@@ -87,7 +87,7 @@ for pat in '程序坞' 'QQC2.Slider' 'goldengate-dock get' 'goldengate-dock set 
   grep -q "$pat" assets/plasmoids/org.goldengate.status/contents/ui/main.qml && ok "main.qml 含 $pat" || fail "main.qml 缺少 $pat"
 done
 grep -q 'dock.hiding = dockAutohide ? "autohide" : "none"' scripts/layout.js && ok "layout.js 自动隐藏使用 autohide" || fail "layout.js 自动隐藏模式不对"
-for pat in 'org.goldengate.menubar' 'org.goldengate.status' 'org.goldengate.widgets' \
+for pat in 'org.kde.plasma.appmenu' 'org.goldengate.status' 'org.goldengate.widgets' \
            'org.kde.plasma.icontasks' 'org.goldengate.dockseparator' 'preferred://browser' 'addWidget("org.goldengate.widgets"' \
            'org.goldengate.launchpad'; do
   grep -q "$pat" scripts/layout.js && ok "layout.js 含 $pat" || fail "layout.js 缺少 $pat"
