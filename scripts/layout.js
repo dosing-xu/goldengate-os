@@ -127,7 +127,7 @@
     // 4.0  自研 macOS 启动台（Launchpad）：点击弹出全屏应用网格，可搜索/浏览全部应用
     dock.addWidget("org.goldengate.launchpad");
 
-    // 4.1  图标任务管理器：macOS 12 Monterey 风格 Dock 的 11 个常驻应用（访达/浏览器/终端/编辑/图库/视频/计算器/截屏/活动监视/设置/App Store）
+    // 4.1  图标任务管理器：macOS 12 Monterey 风格 Dock 的 11 个常驻应用（访达/浏览器/终端/编辑/图库/视频/计算器/截屏/活动监视/设置/自研 App Store）
     var tasks = dock.addWidget("org.kde.plasma.icontasks");
     tasks.currentConfigGroup = ["General"];
     tasks.writeConfig("launchers", [
@@ -141,7 +141,7 @@
         "applications:org.kde.spectacle.desktop",
         "applications:org.kde.plasma-systemmonitor.desktop",
         "applications:systemsettings.desktop",
-        "applications:org.kde.discover.desktop"
+        "applications:org.goldengate.store.desktop"
     ]);
     tasks.writeConfig("showOnlyMinimized", "false");
 

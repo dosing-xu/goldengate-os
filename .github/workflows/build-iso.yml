@@ -6,6 +6,7 @@ on:
     branches: [v2]
     paths:
       - 'assets/**'
+      - 'apps/**'
       - 'configs/**'
       - 'scripts/fetch-upstream.sh'
       - 'scripts/apply-theme.sh'

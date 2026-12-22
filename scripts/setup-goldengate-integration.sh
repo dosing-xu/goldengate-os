@@ -38,6 +38,17 @@ install -Dm644 "$SRC/assets/icons/orange.svg" /usr/share/goldengate/orange.svg
 install -Dm644 "$SRC/assets/icons/orange.svg" /usr/share/icons/hicolor/scalable/apps/goldengate-apple.svg
 install -Dm644 "$SRC/assets/icons/launchpad.svg" /usr/share/goldengate/launchpad.svg
 install -Dm644 "$SRC/assets/icons/launchpad.svg" /usr/share/icons/hicolor/scalable/apps/goldengate-launchpad.svg
+install -Dm755 "$SRC/apps/goldengate-store/goldengate-store.py" /usr/local/bin/goldengate-store
+install -Dm644 "$SRC/assets/icons/store.svg" /usr/share/goldengate/store.svg
+install -Dm644 "$SRC/assets/icons/store.svg" /usr/share/icons/hicolor/scalable/apps/org.goldengate.store.svg
+install -Dm644 "$SRC/apps/goldengate-store/org.goldengate.store.desktop" /usr/share/applications/org.goldengate.store.desktop
+# 自研应用商店通过 sudo -n 调用 pacman：仅放行 pacman，其余命令仍需密码
+install -d /etc/sudoers.d
+cat >/etc/sudoers.d/20-goldengate-store <<'STORE_SUDO'
+%wheel ALL=(root) NOPASSWD: /usr/bin/pacman
+STORE_SUDO
+chmod 440 /etc/sudoers.d/20-goldengate-store
+if command -v visudo >/dev/null 2>&1; then visudo -cf /etc/sudoers >/dev/null; fi
 install -d /usr/share/wallpapers/GoldenGate
 install -m644 "$SRC"/assets/wallpapers/wallpaper-0[1-7]-*.png /usr/share/wallpapers/GoldenGate/
 if [[ -f "$SRC/assets/photos/widget-flowers.png" ]]; then

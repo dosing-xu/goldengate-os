@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=应用商店
+Name[en]=App Store
+Comment=GoldenGate 应用商店 — 搜索并安装 Arch Linux 应用
+Exec=/usr/local/bin/goldengate-store
+Icon=org.goldengate.store
+Terminal=false
+Categories=System;PackageManager;
+StartupNotify=true
+StartupWMClass=org.goldengate.store

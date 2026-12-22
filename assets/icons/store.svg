@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4FC3FF"/>
+      <stop offset="0.55" stop-color="#0A84FF"/>
+      <stop offset="1" stop-color="#0060DF"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <!-- macOS App Store 风格：蓝色渐变圆角方底 + 白色 A 字画笔 -->
+  <rect x="2.5" y="2.5" width="59" height="59" rx="14" fill="#0056C8" opacity="0.4"/>
+  <rect x="2.5" y="2" width="59" height="59" rx="14" fill="url(#bg)" stroke="#7FD0FF" stroke-width="0.8"/>
+  <rect x="2.5" y="2" width="59" height="30" rx="14" fill="url(#sheen)"/>
+  <g fill="none" stroke="#FFFFFF" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M20 46 L32 19 L44 46"/>
+    <path d="M24.5 37 H39.5"/>
+    <path d="M18 51.5 H46"/>
+  </g>
+</svg>

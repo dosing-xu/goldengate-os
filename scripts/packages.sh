@@ -50,7 +50,6 @@ kde-gtk-config
 libnotify
 fastfetch
 zram-generator
-packagekit
 firefox
 firefox-i18n-zh-cn
 fcitx5
@@ -135,6 +134,9 @@ systemd
 dbus
 python
 python-pillow
+python-gobject
+gtk3
+archlinux-appstream-data
 tar
 pacman-contrib
 glibc

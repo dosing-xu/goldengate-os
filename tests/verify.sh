@@ -26,6 +26,17 @@ done
 grep -q '#FFA223' assets/icons/orange.svg && ok "orange.svg 为橙色橙子" || fail "orange.svg 颜色不正确"
 [[ -s assets/icons/launchpad.svg ]] && ok "assets/icons/launchpad.svg（macOS 启动台图标）" || fail "缺少 launchpad.svg"
 grep -q '32D74B\|FFD60A\|FF453A\|BF5AF2\|0A84FF' assets/icons/launchpad.svg && ok "launchpad.svg 为 3×3 彩色圆角块" || fail "launchpad.svg 内容不正确"
+[[ -s assets/icons/store.svg ]] && ok "assets/icons/store.svg（自研 App Store 图标）" || fail "缺少 store.svg"
+grep -q '4FC3FF\|0A84FF' assets/icons/store.svg && ok "store.svg 为蓝色 macOS App Store 风格" || fail "store.svg 内容不正确"
+for f in apps/goldengate-store/goldengate-store.py apps/goldengate-store/org.goldengate.store.desktop; do
+  [[ -s "$f" ]] && ok "$f" || fail "缺少: $f"
+done
+[[ -x apps/goldengate-store/goldengate-store.py ]] && ok "goldengate-store.py 可执行" || fail "goldengate-store.py 不可执行"
+grep -q 'org.goldengate.store.desktop' scripts/layout.js && ok "Dock 已换用自研应用商店" || fail "layout.js 未换用自研应用商店"
+grep -q 'packagekit-qt6\|^packagekit$' scripts/packages.sh && fail "packages.sh 仍包含 packagekit（已改用自研应用商店）" || ok "已移除 PackageKit 依赖"
+grep -q 'python-gobject' scripts/packages.sh && grep -q '^gtk3$' scripts/packages.sh && grep -q 'archlinux-appstream-data' scripts/packages.sh && ok "应用商店运行依赖已入包清单" || fail "应用商店运行依赖缺失"
+grep -q 'goldengate-store' scripts/setup-goldengate-integration.sh && ok "集成脚本安装自研应用商店" || fail "集成脚本未安装应用商店"
+grep -q 'NOPASSWD: /usr/bin/pacman' scripts/setup-goldengate-integration.sh && ok "应用商店 pacman 授权已配置" || fail "缺少应用商店 pacman 授权"
 [[ ! -e assets/icons/apple.svg ]] && ok "已移除苹果 Logo 素材" || fail "apple.svg 仍存在"
 [[ -s assets/icons/avatar.png ]] && ok "assets/icons/avatar.png" || fail "缺少 avatar.png"
 for f in third_party/aurora/NOTICE.md third_party/aurora/LICENSE third_party/aurora/UPSTREAM.md; do
