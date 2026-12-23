@@ -24,8 +24,12 @@ for w in wallpaper-01-golden-gate-dawn.png wallpaper-02-liquid-glass-flow.png \
 done
 [[ -s assets/icons/orange.svg ]] && ok "assets/icons/orange.svg（橙子 Logo）" || fail "缺少 orange.svg"
 grep -q '#FFA223' assets/icons/orange.svg && ok "orange.svg 为橙色橙子" || fail "orange.svg 颜色不正确"
-[[ -s assets/icons/launchpad.svg ]] && ok "assets/icons/launchpad.svg（macOS Monterey 启动台图标）" || fail "缺少 launchpad.svg"
-grep -q '#68d848' assets/icons/launchpad.svg && grep -q 'view-app-grid\|linearGradient' assets/icons/launchpad.svg && ok "launchpad.svg 为 WhiteSur Monterey 3×3 彩色磁贴" || fail "launchpad.svg 内容不正确"
+[[ -s assets/icons/launchpad.png ]] && ok "assets/icons/launchpad.png（macOS 12 原版 Launchpad 图标）" || fail "缺少 launchpad.png"
+file assets/icons/launchpad.png | grep -q '1024 x 1024.*RGBA' && ok "launchpad.png 为 1024×1024 RGBA（透明底）" || fail "launchpad.png 规格不正确"
+for s in 32 48 64 128 256 512; do
+  [[ -s "assets/icons/launchpad-$s.png" ]] || fail "缺少 launchpad-$s.png"
+done
+[[ ! -e assets/icons/launchpad.svg ]] && ok "已移除错误的 WhiteSur launchpad.svg" || fail "launchpad.svg 仍存在"
 [[ -s assets/icons/store.svg ]] && ok "assets/icons/store.svg（自研 App Store 图标）" || fail "缺少 store.svg"
 grep -q '4FC3FF\|0A84FF' assets/icons/store.svg && ok "store.svg 为蓝色 macOS App Store 风格" || fail "store.svg 内容不正确"
 for f in apps/goldengate-store/goldengate-store.py apps/goldengate-store/org.goldengate.store.desktop; do

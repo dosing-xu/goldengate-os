@@ -12,8 +12,8 @@ MARKER="${XDG_CONFIG_HOME:-$HOME/.config}/goldengate/provisioned"
 SHARE="${GOLDENGATE_SHARE:-/usr/local/share/goldengate}"
 WALLPAPER="/usr/share/wallpapers/GoldenGate/wallpaper-06-golden-gate-dark.png"
 ORANGE="/usr/share/goldengate/orange.svg"
-LAUNCHPAD="$SHARE/icons/launchpad.svg"
-[[ -f "$LAUNCHPAD" ]] || LAUNCHPAD="/usr/share/goldengate/launchpad.svg"
+LAUNCHPAD_DIR="$SHARE/icons"
+[[ -d "$LAUNCHPAD_DIR" ]] || LAUNCHPAD_DIR="/usr/share/goldengate"
 KW="$(command -v kwriteconfig6 || true)"
 
 exec >>"$LOG" 2>&1
@@ -66,11 +66,17 @@ if [[ -f "$ORANGE" ]]; then
     mkdir -p "$d" && cp -f "$ORANGE" "$d/goldengate-apple.svg"
   done
 fi
-if [[ -f "$LAUNCHPAD" ]]; then
-  for d in "${ICON_DIRS[@]}"; do
-    mkdir -p "$d" && cp -f "$LAUNCHPAD" "$d/goldengate-launchpad.svg"
-  done
-fi
+# 清理旧的 WhiteSur 网格版 SVG，改为安装 macOS 12 原版多尺寸 PNG
+for d in "${ICON_DIRS[@]}"; do rm -f "$d/goldengate-launchpad.svg"; done
+rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps/goldengate-launchpad.svg"
+for sz in 32 48 64 128 256 512; do
+  lp_src="$LAUNCHPAD_DIR/launchpad-$sz.png"
+  [[ -f "$lp_src" ]] || lp_src="$LAUNCHPAD_DIR/launchpad.png"
+  if [[ -f "$lp_src" ]]; then
+    lp_dst="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/${sz}x${sz}/apps"
+    mkdir -p "$lp_dst" && cp -f "$lp_src" "$lp_dst/goldengate-launchpad.png"
+  fi
+done
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then
   gtk-update-icon-cache -f -t "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor" >/dev/null 2>&1 || true
 fi

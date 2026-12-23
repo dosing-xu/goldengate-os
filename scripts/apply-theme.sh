@@ -187,7 +187,17 @@ install_payload_root() {
   # 菜单栏启动器图标（原创橙子 Logo，hicolor 供所有图标主题继承）
   mkdir -p /usr/share/icons/hicolor/scalable/apps
   cp -f "$SHARE/icons/orange.svg" /usr/share/icons/hicolor/scalable/apps/goldengate-apple.svg
-  cp -f "$SHARE/icons/launchpad.svg" /usr/share/icons/hicolor/scalable/apps/goldengate-launchpad.svg
+  # macOS 12 原版 Launchpad 图标：多尺寸 RGBA PNG（WhiteSur SVG 带银边/阴影条，已弃用）
+  rm -f /usr/share/icons/hicolor/scalable/apps/goldengate-launchpad.svg /usr/share/goldengate/launchpad.svg
+  local lp_sz
+  for lp_sz in 32 48 64 128 256 512; do
+    if [[ -f "$SHARE/icons/launchpad-$lp_sz.png" ]]; then
+      install -Dm644 "$SHARE/icons/launchpad-$lp_sz.png" "/usr/share/icons/hicolor/${lp_sz}x${lp_sz}/apps/goldengate-launchpad.png"
+    fi
+  done
+  if [[ -f "$SHARE/icons/launchpad.png" ]]; then
+    cp -f "$SHARE/icons/launchpad.png" /usr/share/goldengate/launchpad.png
+  fi
   if command -v gtk-update-icon-cache >/dev/null 2>&1; then
     gtk-update-icon-cache -q -t /usr/share/icons/hicolor >/dev/null 2>&1 || true
   fi

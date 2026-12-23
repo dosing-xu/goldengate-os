@@ -36,8 +36,11 @@ install -Dm755 "$SRC/scripts/goldengate-appearance" /usr/local/bin/goldengate-ap
 install -Dm755 "$SRC/scripts/goldengate-dock" /usr/local/bin/goldengate-dock
 install -Dm644 "$SRC/assets/icons/orange.svg" /usr/share/goldengate/orange.svg
 install -Dm644 "$SRC/assets/icons/orange.svg" /usr/share/icons/hicolor/scalable/apps/goldengate-apple.svg
-install -Dm644 "$SRC/assets/icons/launchpad.svg" /usr/share/goldengate/launchpad.svg
-install -Dm644 "$SRC/assets/icons/launchpad.svg" /usr/share/icons/hicolor/scalable/apps/goldengate-launchpad.svg
+rm -f /usr/share/goldengate/launchpad.svg /usr/share/icons/hicolor/scalable/apps/goldengate-launchpad.svg
+install -Dm644 "$SRC/assets/icons/launchpad.png" /usr/share/goldengate/launchpad.png
+for sz in 32 48 64 128 256 512; do
+  install -Dm644 "$SRC/assets/icons/launchpad-${sz}.png" "/usr/share/icons/hicolor/${sz}x${sz}/apps/goldengate-launchpad.png"
+done
 install -Dm755 "$SRC/apps/goldengate-store/goldengate-store.py" /usr/local/bin/goldengate-store
 install -Dm644 "$SRC/assets/icons/store.svg" /usr/share/goldengate/store.svg
 install -Dm644 "$SRC/assets/icons/store.svg" /usr/share/icons/hicolor/scalable/apps/org.goldengate.store.svg
