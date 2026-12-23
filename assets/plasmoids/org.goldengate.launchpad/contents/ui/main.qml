@@ -69,12 +69,20 @@ PlasmoidItem {
         Layout.preferredWidth: 62
         Layout.fillHeight: true
 
-        Kirigami.Icon {
+        // 直接渲染 1024 PNG 到与 Plasma 原生 Dock 图标同样的 56px 槽位，
+        // 避免 Kirigami.Icon 固定 52px 且从多尺寸位图里挑到 48px 版本而小一圈；
+        // 配合图标自身 824/1024 透明安全区，可见主体与相邻应用图标齐平（实测均 46px）。
+        Image {
             anchors.centerIn: parent
-            width: 52
-            height: 52
-            source: "goldengate-launchpad"
-            selected: launcherMouse.containsMouse || dashboard.visible
+            readonly property int slotSize: 56
+            width: slotSize
+            height: slotSize
+            source: "file:///usr/share/goldengate/launchpad.png"
+            sourceSize.width: slotSize
+            sourceSize.height: slotSize
+            fillMode: Image.PreserveAspectFit
+            smooth: true
+            asynchronous: false
         }
 
         MouseArea {
