@@ -312,25 +312,13 @@ EOF
 #   已安装到硬盘的机器同样受益（zram 优先于磁盘 swap）。
 # ============================================================================
 install_tuning_root() {
-  gg_step "写入性能调优：zram 内存压缩交换 + sysctl"
-  mkdir -p /etc/systemd /etc/sysctl.d
-
-  cat >/etc/systemd/zram-generator.conf <<'EOF'
-# GoldenGate OS — zram 内存压缩交换（zstd），由 zram-generator 在启动时自动创建
-[zram0]
-zram-size = min(ram / 2, 8192)
-compression-algorithm = zstd
-swap-priority = 100
-fs-type = swap
-EOF
-
-  cat >/etc/sysctl.d/99-goldengate-zram.conf <<'EOF'
-# GoldenGate OS — 配合 zram 的内核参数（zram 远比磁盘 swap 快，鼓励换出到 zram）
-vm.swappiness = 100
-vm.page-cluster = 0
-vm.watermark_boost_factor = 0
-vm.watermark_scale_factor = 125
-EOF
+  gg_step "写入性能调优：统一 zram / sysctl / IO 调度 / 日志限额（可回滚）"
+  local perftune
+  perftune="$(resolve_asset scripts/goldengate-perftune || true)"
+  if [[ -z "$perftune" || ! -f "$perftune" ]]; then
+    gg_die "缺少 scripts/goldengate-perftune，无法写入可回滚的性能配置"
+  fi
+  bash "$perftune" install || gg_die "性能调优写入失败（可用 goldengate-perftune rollback 回滚）"
 
   # 虚拟机图形兼容：VMware/KVM 等虚拟显卡（vmwgfx）上，KWin 6.8 的 OpenGL 合成会因 DRM framebuffer 创建失败
   # （GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT → GLFramebuffer 断言/段错误）而反复崩溃重启，严重时 plasmashell
@@ -350,9 +338,7 @@ echo "KWIN_DRM_DISABLE_TRIPLE_BUFFERING=1"
 EOF
   chmod 755 /usr/lib/systemd/user-environment-generators/90-goldengate-vm-kwin
 
-  # 立即对当前运行的内核生效（chroot / Live 构建环境里可能不适用，忽略报错）
-  sysctl -q --system >/dev/null 2>&1 || true
-  gg_ok "zram-generator 与 sysctl 调优已写入"
+  gg_ok "性能调优已写入（goldengate-perftune 已保存基线快照）"
 }
 
 # 桌面视觉层清理：只保留仿苹果 UI（WhiteSurLiquid / WhiteSur 图标 / GoldenGate）

@@ -29,6 +29,7 @@ fi
 
 echo "[Goldengate] 安装自研 GoldenGate Shell 与系统级素材"
 install -Dm755 "$SRC/scripts/goldengate-provision" /usr/local/bin/goldengate-provision
+install -Dm755 "$SRC/scripts/goldengate-perftune" /usr/local/bin/goldengate-perftune
 install -Dm755 "$SRC/scripts/goldengate-perftier" /usr/local/bin/goldengate-perftier
 install -Dm755 "$SRC/scripts/goldengate-system-tune" /usr/local/bin/goldengate-system-tune
 install -Dm755 "$SRC/scripts/goldengate-layout" /usr/local/bin/goldengate-layout
@@ -78,37 +79,11 @@ echo "KWIN_DRM_DISABLE_TRIPLE_BUFFERING=1"
 GENEOF
 chmod 755 /usr/lib/systemd/user-environment-generators/90-goldengate-vm-kwin
 
-# 内存 / THP / zram 调优（zram-generator 在启动时生效；provision 中还会运行时补一次 sysctl）
-echo "[Goldengate] 写入内存 / THP / zram 调优配置"
-install -d /etc/systemd/zram-generator.conf.d /etc/sysctl.d /etc/tmpfiles.d /etc/udev/rules.d
-cat >/etc/systemd/zram-generator.conf.d/00-goldengate-zram.conf <<'ZRAMEOF'
-# GoldenGate OS — zram 基础配置（lz4 压缩算法由 90-goldengate-zram.conf 覆盖）
-[zram0]
-zram-size = min(ram / 2, 8192)
-swap-priority = 100
-fs-type = swap
-ZRAMEOF
-cat >/etc/systemd/zram-generator.conf.d/90-goldengate-zram.conf <<'ZRAMEOF'
-# GoldenGate OS — lz4 解压延迟更低，触摸换出页时比 zstd 更少卡顿
-[zram0]
-compression-algorithm = lz4
-ZRAMEOF
-cat >/etc/tmpfiles.d/99-goldengate-thp.conf <<'THPEOF'
-# GoldenGate OS — THP 后台整理，避免进程在直接回收里停顿
-w! /sys/kernel/mm/transparent_hugepage/defrag - - - - defer
-THPEOF
-cat >/etc/sysctl.d/99-goldengate-memory.conf <<'SYSCTLEOF'
-# GoldenGate OS — zram 场景下优先使用物理内存，并限制脏页回写峰值
-vm.swappiness = 10
-vm.watermark_scale_factor = 125
-vm.dirty_bytes = 268435456
-vm.dirty_background_bytes = 67108864
-vm.dirty_writeback_centisecs = 1500
-SYSCTLEOF
-cat >/etc/udev/rules.d/99-goldengate-zram-swappiness.rules <<'UDEVEOF'
-# GoldenGate OS — zram0 初始化后把 swappiness 固定回 10
-ACTION=="change", KERNEL=="zram0", ATTR{initstate}=="1", SYSCTL{vm.swappiness}="10"
-UDEVEOF
+# 内存 / THP / zram / IO 调度 / 日志统一由 goldengate-perftune 管理并自动保存基线快照
+# 配置项：00-goldengate-zram.conf、90-goldengate-zram.conf、99-goldengate-thp.conf、
+# 99-goldengate-memory.conf、99-goldengate-zram-swappiness.rules、60-goldengate-io-scheduler.rules
+echo "[Goldengate] 写入性能调优配置（支持 goldengate-perftune rollback 回滚）"
+/usr/local/bin/goldengate-perftune install --no-runtime
 
 # 软件源镜像：国内优先（阿里云 / 清华 / 中科大），官方镜像兜底
 cat >/etc/pacman.d/mirrorlist <<'MIRROR_EOF'

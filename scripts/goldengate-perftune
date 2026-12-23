@@ -1,0 +1,308 @@
+#!/usr/bin/env bash
+# GoldenGate OS 2.0 — 性能调优与回滚管理器
+# 所有配置改动先做快照，可用 rollback 恢复到改动前状态。
+# 用法: goldengate-perftune [install|apply|refresh|snapshot|rollback|list|status]
+set -euo pipefail
+
+ROOT="${GOLDENGATE_PERF_ROOT:-}"
+ALLOW_NONROOT="${GOLDENGATE_PERF_ALLOW_NONROOT:-0}"
+NO_RUNTIME="${GOLDENGATE_PERF_NO_RUNTIME:-0}"
+BACKUP_ROOT="${ROOT}/var/lib/goldengate/perf-backups"
+BASELINE_ID="pre-optimize"
+
+# 必须在快照中记录的配置路径（真实系统根目录的相对路径）
+TRACKED_FILES=(
+  "/etc/systemd/zram-generator.conf"
+  "/etc/sysctl.d/99-goldengate-zram.conf"
+  "/etc/systemd/zram-generator.conf.d/00-goldengate-zram.conf"
+  "/etc/systemd/zram-generator.conf.d/90-goldengate-zram.conf"
+  "/etc/tmpfiles.d/99-goldengate-thp.conf"
+  "/etc/sysctl.d/99-goldengate-memory.conf"
+  "/etc/udev/rules.d/99-goldengate-zram-swappiness.rules"
+  "/etc/udev/rules.d/60-goldengate-io-scheduler.rules"
+  "/etc/systemd/journald.conf.d/10-goldengate-performance.conf"
+)
+
+die() { echo "goldengate-perftune: $*" >&2; exit 1; }
+info() { echo "[perftune] $*"; }
+
+need_root() {
+  if [[ "$(id -u)" -ne 0 && "$ALLOW_NONROOT" != "1" ]]; then
+    die "需要 root 权限: sudo goldengate-perftune $*"
+  fi
+}
+
+target_path() { printf '%s%s' "$ROOT" "$1"; }
+
+snapshot_id() {
+  local tag="${1:-snapshot}"
+  printf '%s-%s-%s' "$(date +%Y%m%d-%H%M%S)" "$tag" "$$"
+}
+
+create_snapshot() {
+  local tag="${1:-snapshot}" fixed_id="${2:-}" id dir item p state
+  if [[ -n "$fixed_id" ]]; then
+    id="$fixed_id"
+    dir="$BACKUP_ROOT/$id"
+    if [[ -f "$dir/manifest.tsv" ]]; then
+      printf '%s' "$id"
+      return 0
+    fi
+  else
+    id="$(snapshot_id "$tag")"
+    dir="$BACKUP_ROOT/$id"
+  fi
+  mkdir -p "$dir/files"
+  chmod 700 "$BACKUP_ROOT" "$dir" 2>/dev/null || true
+  {
+    printf '# GoldenGate perf snapshot\n'
+    printf 'created=%s\n' "$(date -Is)"
+    printf 'tag=%s\n' "$tag"
+  } >"$dir/meta.txt"
+  : >"$dir/manifest.tsv"
+  for p in "${TRACKED_FILES[@]}"; do
+    item="${ROOT}${p}"
+    if [[ -e "$item" || -L "$item" ]]; then
+      mkdir -p "$dir/files$(dirname "$p")"
+      cp -a "$item" "$dir/files$p"
+      state="P"
+    else
+      state="A"
+    fi
+    printf '%s\t%s\n' "$state" "$p" >>"$dir/manifest.tsv"
+  done
+  mkdir -p "$(dirname "$BACKUP_ROOT")"
+  printf '%s\n' "$id" >"${BACKUP_ROOT}/.last-snapshot"
+  printf '%s' "$id"
+}
+
+write_file() {
+  local path="$1" mode="${2:-644}" item
+  item="${ROOT}${path}"
+  install -d -m 755 "$(dirname "$item")"
+  cat >"$item"
+  chmod "$mode" "$item"
+}
+
+apply_configs() {
+  # 清理旧版 apply-theme.sh 遗留的顶层配置，避免 zstd/swappiness=100 与新配置冲突
+  rm -f "${ROOT}/etc/systemd/zram-generator.conf" \
+        "${ROOT}/etc/sysctl.d/99-goldengate-zram.conf"
+
+  write_file "/etc/systemd/zram-generator.conf.d/00-goldengate-zram.conf" <<'EOF'
+# GoldenGate OS — zram 内存压缩交换（基础配置；compression-algorithm 由 90 文件覆盖）
+[zram0]
+zram-size = min(ram / 2, 8192)
+swap-priority = 100
+fs-type = swap
+EOF
+
+  write_file "/etc/systemd/zram-generator.conf.d/90-goldengate-zram.conf" <<'EOF'
+# GoldenGate OS — lz4 解压延迟更低，桌面交互换页比 zstd 更少卡顿
+[zram0]
+compression-algorithm = lz4
+EOF
+
+  write_file "/etc/tmpfiles.d/99-goldengate-thp.conf" <<'EOF'
+# GoldenGate OS — THP 后台整理，避免进程在直接回收里停顿
+w! /sys/kernel/mm/transparent_hugepage/defrag - - - - defer
+EOF
+
+  write_file "/etc/sysctl.d/99-goldengate-memory.conf" <<'EOF'
+# GoldenGate OS — zram 场景内存/脏页统一调优（唯一配置来源）
+# swappiness=10：优先使用物理内存；page-cluster=0：zram 随机换入延迟更低
+vm.swappiness = 10
+vm.page-cluster = 0
+vm.watermark_boost_factor = 0
+vm.watermark_scale_factor = 125
+# 限制脏页回写峰值，降低桌面偶发卡顿
+vm.dirty_bytes = 268435456
+vm.dirty_background_bytes = 67108864
+vm.dirty_writeback_centisecs = 1500
+EOF
+
+  write_file "/etc/udev/rules.d/99-goldengate-zram-swappiness.rules" <<'EOF'
+# GoldenGate OS — zram0 初始化后把 swappiness 固定回 10
+ACTION=="change", KERNEL=="zram0", ATTR{initstate}=="1", SYSCTL{vm.swappiness}="10"
+EOF
+
+  write_file "/etc/udev/rules.d/60-goldengate-io-scheduler.rules" <<'EOF'
+# GoldenGate OS — NVMe 使用 none、SATA/MMC 固态盘使用 mq-deadline，减少桌面 IO 延迟
+ACTION=="add|change", KERNEL=="nvme[0-9]*", ATTR{queue/scheduler}="none"
+ACTION=="add|change", KERNEL=="sd[a-z]|mmcblk[0-9]*", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}="mq-deadline"
+EOF
+
+  write_file "/etc/systemd/journald.conf.d/10-goldengate-performance.conf" <<'EOF'
+# GoldenGate OS — 限制日志占用与刷盘压力（默认最多 200MB，保留 7 天）
+[Journal]
+SystemMaxUse=200M
+RuntimeMaxUse=64M
+SystemMaxFileSize=50M
+MaxRetentionSec=7day
+Compress=yes
+EOF
+}
+
+refresh_runtime() {
+  if [[ "$NO_RUNTIME" == "1" || -n "$ROOT" ]]; then
+    return 0
+  fi
+  if command -v sysctl >/dev/null 2>&1; then
+    sysctl -q --system >/dev/null 2>&1 || true
+  fi
+  if [[ -w /sys/kernel/mm/transparent_hugepage/defrag ]]; then
+    echo defer >/sys/kernel/mm/transparent_hugepage/defrag 2>/dev/null || true
+  fi
+  if command -v udevadm >/dev/null 2>&1; then
+    udevadm control --reload-rules >/dev/null 2>&1 || true
+    udevadm trigger --subsystem-match=block --action=change >/dev/null 2>&1 || true
+  fi
+  if [[ -d /run/systemd/system ]] && command -v systemctl >/dev/null 2>&1; then
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    systemctl try-restart systemd-journald.service >/dev/null 2>&1 || true
+  fi
+}
+
+resolve_snapshot() {
+  local arg="${1:-}" latest=""
+  if [[ -n "$arg" ]]; then
+    if [[ -d "$arg" ]]; then printf '%s' "$arg"; return 0; fi
+    if [[ -d "$BACKUP_ROOT/$arg" ]]; then printf '%s' "$BACKUP_ROOT/$arg"; return 0; fi
+    die "找不到快照: $arg"
+  fi
+  if [[ -d "$BACKUP_ROOT" ]]; then
+    latest="$(find "$BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d ! -name "$BASELINE_ID" -printf '%f\n' 2>/dev/null | sort | tail -n 1 || true)"
+    if [[ -n "$latest" ]]; then printf '%s' "$BACKUP_ROOT/$latest"; return 0; fi
+  fi
+  if [[ -d "$BACKUP_ROOT/$BASELINE_ID" ]]; then
+    printf '%s' "$BACKUP_ROOT/$BASELINE_ID"
+    return 0
+  fi
+  die "没有可回滚的快照"
+}
+
+restore_snapshot() {
+  local arg="${1:-}" dir state p rel src dst
+  dir="$(resolve_snapshot "$arg")" || exit 1
+  [[ -f "$dir/manifest.tsv" ]] || die "快照缺少 manifest.tsv: $dir"
+  while IFS=$'\t' read -r state p; do
+    [[ -n "${state:-}" && "$state" != \#* ]] || continue
+    case "$p" in
+      /etc/*) ;;
+      *) die "拒绝恢复非 /etc 路径: $p" ;;
+    esac
+    [[ "$p" != *".."* ]] || die "拒绝恢复可疑路径: $p"
+    dst="${ROOT}${p}"
+    case "$state" in
+      P)
+        src="$dir/files$p"
+        [[ -e "$src" || -L "$src" ]] || die "快照文件丢失: $src"
+        install -d -m 755 "$(dirname "$dst")"
+        rm -f "$dst"
+        cp -a "$src" "$dst"
+        ;;
+      A)
+        rm -f "$dst"
+        ;;
+      *) die "未知快照记录: $state $p" ;;
+    esac
+  done <"$dir/manifest.tsv"
+  # 清理回滚后遗留的空目录
+  rmdir "${ROOT}/etc/systemd/zram-generator.conf.d" \
+        "${ROOT}/etc/systemd/journald.conf.d" 2>/dev/null || true
+  printf '%s\n' "$(basename "$dir")" >"${BACKUP_ROOT}/.last-rollback"
+  refresh_runtime
+  info "已回滚到快照 $(basename "$dir")"
+}
+
+cmd_install() {
+  local no_rt=0
+  for a in "$@"; do [[ "$a" == "--no-runtime" ]] && no_rt=1; done
+  need_root install
+  mkdir -p "$BACKUP_ROOT"
+  if [[ ! -d "$BACKUP_ROOT/$BASELINE_ID" ]]; then
+    create_snapshot "baseline" "$BASELINE_ID" >/dev/null
+    info "已建立基线快照: $BACKUP_ROOT/$BASELINE_ID"
+  fi
+  apply_configs
+  if [[ "$no_rt" == "1" ]]; then NO_RUNTIME=1; fi
+  refresh_runtime
+  info "性能配置已写入（统一 zram/sysctl + IO 调度 + 日志限额）"
+}
+
+cmd_apply() {
+  need_root apply
+  mkdir -p "$BACKUP_ROOT"
+  local sid
+  sid="$(create_snapshot "apply")"
+  apply_configs
+  refresh_runtime
+  info "已应用性能配置，修改前快照: $sid"
+  info "回滚命令: sudo goldengate-perftune rollback $sid"
+}
+
+cmd_snapshot() {
+  need_root snapshot
+  mkdir -p "$BACKUP_ROOT"
+  local id
+  id="$(create_snapshot "${1:-manual}")"
+  info "已创建快照: $id ($BACKUP_ROOT/$id)"
+}
+
+cmd_list() {
+  if [[ ! -d "$BACKUP_ROOT" ]]; then echo "暂无快照"; return 0; fi
+  find "$BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | sort
+}
+
+cmd_status() {
+  echo "GoldenGate 性能调优状态"
+  echo "配置根目录: ${ROOT:-/}"
+  if [[ -d "$BACKUP_ROOT" ]]; then
+    echo "快照目录: $BACKUP_ROOT"
+    echo "基线快照: $([[ -d "$BACKUP_ROOT/$BASELINE_ID" ]] && echo 已存在 || echo 未创建)"
+    echo "最近快照: $(cat "$BACKUP_ROOT/.last-snapshot" 2>/dev/null || echo 无)"
+    echo "最近回滚: $(cat "$BACKUP_ROOT/.last-rollback" 2>/dev/null || echo 无)"
+  else
+    echo "快照目录: 未创建"
+  fi
+  local f
+  for f in "/etc/sysctl.d/99-goldengate-memory.conf" \
+           "/etc/systemd/zram-generator.conf.d/90-goldengate-zram.conf" \
+           "/etc/udev/rules.d/60-goldengate-io-scheduler.rules" \
+           "/etc/systemd/journald.conf.d/10-goldengate-performance.conf"; do
+    if [[ -f "${ROOT}${f}" ]]; then echo "  [OK] $f"; else echo "  [--] $f 未安装"; fi
+  done
+}
+
+usage() {
+  cat <<'EOF'
+GoldenGate OS 2.0 — 性能调优与回滚管理
+用法: goldengate-perftune <命令>
+  install [--no-runtime]  安装时写入调优配置；首次运行会保存 pre-optimize 基线快照
+  apply                   运行时应用调优（先自动快照当前配置）
+  refresh                 只重新加载当前 sysctl / THP / udev / journald 配置
+  snapshot [标签]         手动创建配置快照
+  rollback [快照ID]       回滚到指定快照；省略时回滚最近一次 apply
+                          rollback pre-optimize 可一键去掉全部 GoldenGate 调优
+  list                    列出全部快照
+  status                  查看当前调优配置与快照状态
+EOF
+}
+
+main() {
+  case "${1:-status}" in
+    install) shift || true; cmd_install "$@" ;;
+    apply) shift || true; cmd_apply ;;
+    refresh) need_root refresh; refresh_runtime; info "已重新加载性能配置" ;;
+    snapshot) shift || true; cmd_snapshot "${1:-manual}" ;;
+    rollback) need_root rollback; shift || true; restore_snapshot "${1:-}" ;;
+    list) cmd_list ;;
+    status) cmd_status ;;
+    -h|--help|help) usage ;;
+    *) usage >&2; exit 2 ;;
+  esac
+}
+
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main "$@"
+fi

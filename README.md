@@ -29,7 +29,9 @@
   - `low`：Pascal 显卡在 **nouveau 开源驱动 + 4K** 下自动降档，或手动用于老旧设备；4K 下采用 `blur=3 / noise=0 / saturation=110 / animation=0.5`，仍保留轻量液态玻璃
   - 自动识别 `kscreen-doctor` 当前启用分辨率；关闭 `wobblywindows`、`translucency`、`magiclamp` 等非必要高耗特效，保留 WhiteSur 窗口过渡与菜单滑动；切换档位时立即卸载/重载特效并刷新动画时长
   - 关闭 Baloo 文件索引以减少后台磁盘 IO
-- **系统级调优**：写入 Aurora 实测的内存 / THP / zram 配置（lz4 zram、`vm.swappiness=10`、脏页写回上限、THP `defer`）；`goldengate-system-tune` 可在当前会话立即补应用 sysctl / THP，zram 配置在下次启动生效；不启用 `scx_lavd` 调度器以保持镜像轻量
+- **系统级调优**：由 `goldengate-perftune` 统一管理（lz4 zram、`vm.swappiness=10`、`vm.page-cluster=0`、脏页回写上限、THP `defer`、NVMe/SATA 固态盘 IO 调度器、journald 日志限额），旧版 `zstd`/`swappiness=100` 配置自动清理；不启用 `scx_lavd` 调度器以保持镜像轻量
+- **可回滚**：首次写入调优前自动保存 `pre-optimize` 基线快照；每条修改命令都保存在 `/var/lib/goldengate/perf-backups/`，可一键回滚
+- **Docker**：保留安装与国内镜像配置，但默认不自启，首次需要时 `sudo systemctl enable --now docker.socket` 即可恢复开机自启
 - **状态诊断**：`goldengate-perftier status` 显示显卡、当前驱动、分辨率、推荐档位和 KWin 实际生效参数；检测到 Pascal 显卡仍走 `nouveau` 时会提示安装 NVIDIA 580xx 驱动
 - **中文环境**：`zh_CN.UTF-8`、中文字体、fcitx5 + 拼音、Firefox 中文包
 - **虚拟化兼容**：仅在虚拟机中通过 systemd 用户环境生成器注入 KWin 稳定性参数，物理机不降级、不关闭三缓冲
@@ -88,10 +90,15 @@
   sudo -u goldengate goldengate-perftier low
   ```
 
-- 内存 / zram / THP 调优已写入系统；如需在当前会话立即补应用 sysctl：
+- 内存 / zram / THP / IO 调度 / 日志限额由 `goldengate-perftune` 统一写入；查看状态或回滚：
 
   ```bash
-  sudo goldengate-system-tune
+  goldengate-perftune status
+  goldengate-perftune list
+  sudo goldengate-perftune apply          # 重新应用并自动生成修改前快照
+  sudo goldengate-perftune rollback       # 回滚最近一次 apply
+  sudo goldengate-perftune rollback pre-optimize  # 去掉全部 GoldenGate 调优，恢复基线
+  sudo goldengate-system-tune             # 仅重新加载当前配置
   ```
 
 ## 国产办公/通讯应用（独立离线应用包）
@@ -134,7 +141,8 @@ scripts/packages.sh    Live / 目标系统软件包清单
 scripts/fetch-aurora.sh           固定版本 Aurora 下载与校验
 scripts/goldengate-provision      首次登录初始化
 scripts/goldengate-perftier       性能档位（GPU / 驱动 / 分辨率自适应）
-scripts/goldengate-system-tune    当前会话内存/THP 调优补应用
+scripts/goldengate-perftune       系统性能调优与快照回滚（snapshot/apply/rollback）
+scripts/goldengate-system-tune    重新加载当前性能调优配置
 scripts/setup-goldengate-integration.sh   Live / 目标系统共用集成
 install.sh             硬盘安装器入口
 tests/verify.sh        静态自检（CI 第一步）

@@ -35,6 +35,7 @@ file_permissions=(
   ["/opt/goldengate/src/scripts/goldengate-layout"]="0:0:755"
   ["/opt/goldengate/src/scripts/goldengate-appearance"]="0:0:755"
   ["/opt/goldengate/src/scripts/goldengate-provision"]="0:0:755"
+  ["/opt/goldengate/src/scripts/goldengate-perftune"]="0:0:755"
   ["/opt/goldengate/src/scripts/goldengate-perftier"]="0:0:755"
   ["/opt/goldengate/src/scripts/goldengate-system-tune"]="0:0:755"
   ["/opt/goldengate/src/scripts/setup-goldengate-integration.sh"]="0:0:755"

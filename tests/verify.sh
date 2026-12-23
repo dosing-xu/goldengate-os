@@ -51,11 +51,11 @@ grep -q 'based on Aurora by xt0n1' third_party/aurora/UPSTREAM.md && ok "UPSTREA
 
 echo "== 3. 自研 GoldenGate Shell 核心脚本与素材"
 for f in scripts/fetch-upstream.sh scripts/apply-theme.sh scripts/goldengate-provision \
-         scripts/goldengate-perftier scripts/goldengate-system-tune scripts/goldengate-layout \
+         scripts/goldengate-perftune scripts/goldengate-perftier scripts/goldengate-system-tune scripts/goldengate-layout \
          scripts/goldengate-appearance scripts/goldengate-dock scripts/layout.js scripts/setup-goldengate-integration.sh; do
   [[ -s "$f" ]] && ok "$f" || fail "缺少: $f"
 done
-for f in scripts/goldengate-provision scripts/goldengate-perftier scripts/goldengate-system-tune \
+for f in scripts/goldengate-provision scripts/goldengate-perftune scripts/goldengate-perftier scripts/goldengate-system-tune \
          scripts/goldengate-layout scripts/goldengate-appearance scripts/goldengate-dock scripts/setup-goldengate-integration.sh; do
   [[ -x "$f" ]] && ok "$f 可执行" || fail "$f 不可执行"
 done
@@ -213,6 +213,53 @@ if [[ "$(grep -c '^推荐档位:' <<<"$status_out")" -eq 1 ]] \
 else
   fail "status 推荐档位输出异常: $status_out"
 fi
+
+echo "== 3c. perftune 调优与回滚自测"
+TMP_PERF="$(mktemp -d)"
+mkdir -p "$TMP_PERF/etc/systemd" "$TMP_PERF/etc/sysctl.d"
+printf 'legacy-zstd\n' >"$TMP_PERF/etc/systemd/zram-generator.conf"
+printf 'legacy-swappiness100\n' >"$TMP_PERF/etc/sysctl.d/99-goldengate-zram.conf"
+env GOLDENGATE_PERF_ROOT="$TMP_PERF" GOLDENGATE_PERF_ALLOW_NONROOT=1 GOLDENGATE_PERF_NO_RUNTIME=1 \
+  bash scripts/goldengate-perftune install >/dev/null
+if [[ -f "$TMP_PERF/etc/sysctl.d/99-goldengate-memory.conf" ]] \
+   && grep -q 'vm.swappiness = 10' "$TMP_PERF/etc/sysctl.d/99-goldengate-memory.conf" \
+   && grep -q 'vm.page-cluster = 0' "$TMP_PERF/etc/sysctl.d/99-goldengate-memory.conf" \
+   && grep -q 'compression-algorithm = lz4' "$TMP_PERF/etc/systemd/zram-generator.conf.d/90-goldengate-zram.conf" \
+   && grep -q 'mq-deadline' "$TMP_PERF/etc/udev/rules.d/60-goldengate-io-scheduler.rules" \
+   && [[ ! -e "$TMP_PERF/etc/systemd/zram-generator.conf" ]] \
+   && [[ ! -e "$TMP_PERF/etc/sysctl.d/99-goldengate-zram.conf" ]]; then
+  ok "perftune install 写入统一配置并清理旧冲突文件"
+else
+  fail "perftune install 配置写入不正确"
+fi
+if env GOLDENGATE_PERF_ROOT="$TMP_PERF" GOLDENGATE_PERF_ALLOW_NONROOT=1 GOLDENGATE_PERF_NO_RUNTIME=1 \
+     bash scripts/goldengate-perftune apply >/dev/null \
+   && ls "$TMP_PERF/var/lib/goldengate/perf-backups"/*-apply-* >/dev/null 2>&1; then
+  ok "perftune apply 自动创建运行前快照"
+else
+  fail "perftune apply 未创建快照"
+fi
+if env GOLDENGATE_PERF_ROOT="$TMP_PERF" GOLDENGATE_PERF_ALLOW_NONROOT=1 GOLDENGATE_PERF_NO_RUNTIME=1 \
+     bash scripts/goldengate-perftune rollback pre-optimize >/dev/null \
+   && [[ "$(cat "$TMP_PERF/etc/systemd/zram-generator.conf" 2>/dev/null)" == "legacy-zstd" ]] \
+   && [[ "$(cat "$TMP_PERF/etc/sysctl.d/99-goldengate-zram.conf" 2>/dev/null)" == "legacy-swappiness100" ]] \
+   && [[ ! -e "$TMP_PERF/etc/sysctl.d/99-goldengate-memory.conf" ]] \
+   && [[ ! -e "$TMP_PERF/etc/systemd/zram-generator.conf.d/90-goldengate-zram.conf" ]]; then
+  ok "perftune rollback pre-optimize 恢复旧配置并移除新配置"
+else
+  fail "perftune rollback pre-optimize 回滚结果不正确"
+fi
+if ! grep -q 'vm.swappiness = 100' scripts/apply-theme.sh scripts/setup-goldengate-integration.sh; then
+  ok "旧版 swappiness=100 冲突配置已移除"
+else
+  fail "仍存在旧版 swappiness=100 配置"
+fi
+if grep -q 'systemctl disable docker.service docker.socket containerd.service' scripts/chroot-setup.sh; then
+  ok "Docker 默认不自启（保留安装，按需 systemctl start docker）"
+else
+  fail "Docker 仍默认开机自启"
+fi
+rm -rf "$TMP_PERF"
 
 echo "== 4. v2 主镜像不再合并大型国产应用"
 for pkg in wps-office linuxqq wechat-universal-bwrap wechat-bin; do

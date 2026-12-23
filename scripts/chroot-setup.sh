@@ -89,8 +89,8 @@ gg_ok "用户 $USER_NAME 已创建（wheel 组，可用 sudo）"
 gg_step "[chroot 3/8] 启用系统服务"
 systemctl enable NetworkManager.service >/dev/null 2>&1 || true
 systemctl enable bluetooth.service >/dev/null 2>&1 || true
-systemctl enable docker.service >/dev/null 2>&1 || true
-systemctl enable containerd.service >/dev/null 2>&1 || true
+# Docker 仍保留安装，但默认不自启，避免空闲常驻白白占用内存与启动时间；需要时手动 systemctl start docker
+systemctl disable docker.service docker.socket containerd.service >/dev/null 2>&1 || true
 # Docker 国内镜像加速（直连 Docker Hub 在国内网络会超时）
 mkdir -p /etc/docker
 cat >/etc/docker/daemon.json <<'EOF'
@@ -106,7 +106,7 @@ EOF
 systemctl disable plasma-login-manager.service >/dev/null 2>&1 || true
 systemctl enable sddm.service >/dev/null 2>&1 || gg_die "启用 sddm.service 失败"
 systemctl set-default graphical.target >/dev/null 2>&1 || true
-gg_ok "NetworkManager / bluetooth / sddm 已启用"
+gg_ok "NetworkManager / bluetooth / sddm 已启用（Docker 默认不自启）"
 
 # ---- 4. 输入法环境变量（系统级，Wayland 会话生效）----
 # KDE Wayland 下由 KWin 以 text-input 协议拉起 fcitx5；只保留 XMODIFIERS 供 XWayland 旧应用使用，
