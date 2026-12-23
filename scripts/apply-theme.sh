@@ -490,6 +490,72 @@ install_themes_user() {
   gg_ok "主题文件安装完成"
 }
 
+
+# Dock 图标统一按 macOS 1024 画布 / 824 主体（四周约 10% 透明安全区）显示。
+# WhiteSur 的 SVG 基本撑满 viewBox，直接与 macOS 原版 Launchpad 并排放会偏大；
+# 这里把 Dock 用到的图标统一缩小到 824/1024 并居中（透明边距，不是白色底）。
+pad_dock_icons() {
+  command -v python3 >/dev/null 2>&1 || { gg_warn "缺少 python3，跳过 Dock 图标安全区处理"; return 0; }
+  local icons_root="$TARGET_HOME/.local/share/icons"
+  [[ -d "$icons_root" ]] || return 0
+  python3 - "$icons_root" <<'PY'
+import os, re, sys
+root = sys.argv[1]
+names = {
+    "file-manager.svg", "firefox.svg", "terminal.svg", "kate.svg", "text-editor.svg",
+    "gpicview.svg", "org.kde.haruna.svg", "haruna.svg", "calc.svg",
+    "accessories-calculator.svg", "accessories-screenshot.svg",
+    "utilities-system-monitor.svg", "preferences-system.svg",
+}
+factor = 1024.0 / 824.0
+seen = set()
+for theme in ("WhiteSur", "WhiteSur-light", "WhiteSur-dark"):
+    appdir = os.path.join(root, theme, "apps", "scalable")
+    marker = os.path.join(root, theme, ".goldengate-dockpad")
+    if os.path.exists(marker):
+        continue
+    for n in names:
+        path = os.path.join(appdir, n)
+        if not os.path.exists(path):
+            continue
+        real = os.path.realpath(path)
+        if real in seen or not os.path.isfile(real):
+            continue
+        seen.add(real)
+        st = os.stat(real)
+        s = open(real, encoding="utf-8").read()
+        def pad_tag(m):
+            tag = m.group(0)
+            wm = re.search(r'width="([0-9.]+)', tag)
+            hm = re.search(r'height="([0-9.]+)', tag)
+            if not wm or not hm:
+                return tag
+            w, h = float(wm.group(1)), float(hm.group(1))
+            vm = re.search(r'viewBox="([^"]+)"', tag)
+            if vm:
+                vx, vy, vw, vh = [float(x) for x in re.split(r"[ ,]+", vm.group(1).strip())]
+            else:
+                vx, vy, vw, vh = 0.0, 0.0, w, h
+            nw, nh = vw * factor, vh * factor
+            nx = vx - (nw - vw) / 2.0
+            ny = vy - (nh - vh) / 2.0
+            vb = f'{nx:.3f} {ny:.3f} {nw:.3f} {nh:.3f}'
+            if vm:
+                tag = re.sub(r'viewBox="[^"]+"', f'viewBox="{vb}"', tag, count=1)
+            else:
+                tag = tag[:-1] + f' viewBox="{vb}">'
+            return tag
+        new = re.sub(r'<svg\b[^>]*>', pad_tag, s, count=1, flags=re.S)
+        if new != s:
+            open(real, "w", encoding="utf-8").write(new)
+            os.chmod(real, st.st_mode)
+    if os.path.isdir(appdir):
+        open(marker, "w").write("824/1024 padding applied\n")
+PY
+  [[ "$(id -u)" -eq 0 ]] && chown -R "$TARGET_USER:$TARGET_USER" "$icons_root" 2>/dev/null || true
+  gg_ok "Dock 图标已按 macOS 1024/824 透明安全区统一缩放"
+}
+
 write_user_configs() {
   local kw=(gg_kwrite "$TARGET_USER" "$TARGET_HOME")
   local cfg="$TARGET_HOME/.config"
@@ -753,6 +819,7 @@ fi
 
 # ---------- 用户阶段（root 通过 --phase user 进入，或普通用户直接运行）----------
 FORCE_THEME="$FORCE_THEME" install_themes_user
+pad_dock_icons
 cleanup_non_apple_visuals_user
 
 # 壁纸回退（用户阶段再确认一次）
