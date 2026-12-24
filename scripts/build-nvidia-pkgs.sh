@@ -82,14 +82,8 @@ fi
 echo "==> [5/5] 汇总离线包到 $OUT"
 rm -f "$OUT"/*.pkg.tar.zst
 cp -f "$AUR_OUT"/*.pkg.tar.zst "$OUT"/
-for f in "$DEP_CACHE"/*.pkg.tar.zst; do
-  [[ -f "$f" ]] || continue
-  real="$(pkgname_of_file "$f" || true)"
-  [[ -n "$real" ]] || continue
-  if printf '%s\n' "${OFFICIAL[@]}" | grep -qxF "$real"; then
-    cp -f "$f" "$OUT/" 2>/dev/null || true
-  fi
-done
+# 复制 pacman 在空 cachedir 中下载的全部闭包包；可覆盖 soname 依赖解析出的真实包名
+cp -f "$DEP_CACHE"/*.pkg.tar.zst "$OUT"/
 COUNT=$(ls "$OUT"/*.pkg.tar.zst 2>/dev/null | wc -l)
 ((${COUNT} > 0)) || { echo "没有生成任何离线包" >&2; exit 1; }
 printf '%s\n' "${AUR_NAMES[@]}" >"$OUT/aur-packages.txt"
