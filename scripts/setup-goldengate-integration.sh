@@ -32,6 +32,7 @@ install -Dm755 "$SRC/scripts/goldengate-provision" /usr/local/bin/goldengate-pro
 install -Dm755 "$SRC/scripts/goldengate-perftune" /usr/local/bin/goldengate-perftune
 install -Dm755 "$SRC/scripts/goldengate-perftier" /usr/local/bin/goldengate-perftier
 install -Dm755 "$SRC/scripts/goldengate-system-tune" /usr/local/bin/goldengate-system-tune
+install -Dm755 "$SRC/scripts/goldengate-nvidia" /usr/local/bin/goldengate-nvidia
 install -Dm755 "$SRC/scripts/goldengate-layout" /usr/local/bin/goldengate-layout
 install -Dm755 "$SRC/scripts/goldengate-appearance" /usr/local/bin/goldengate-appearance
 install -Dm755 "$SRC/scripts/goldengate-dock" /usr/local/bin/goldengate-dock

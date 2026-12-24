@@ -1,0 +1,107 @@
+name: Build GoldenGate OS NVIDIA 580xx Driver Pack (GTX 1050 Ti)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [v2]
+    paths:
+      - 'scripts/build-nvidia-pkgs.sh'
+      - 'scripts/build-nvidia-pack.sh'
+      - 'scripts/install-nvidia-580xx.sh'
+      - 'scripts/goldengate-nvidia'
+      - '.github/workflows/build-nvidia-driver.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-nvidia-driver-v2
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: false
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build NVIDIA 580xx offline driver pack
+        run: |
+          set -euo pipefail
+          docker run --rm --privileged \
+            -v "$PWD:$PWD" -w "$PWD" \
+            archlinux:latest bash -lc '
+              set -euo pipefail
+              pacman -Syu --noconfirm --needed base-devel sudo file git curl libarchive xz zstd patchelf pacman-contrib patch
+              OUTDIR="$PWD/out-nvidia"
+              bash scripts/build-nvidia-pack.sh "$OUTDIR"
+              rm -rf /tmp/gg-nvidia-build /tmp/gg-nvidia-pack /var/cache/pacman/pkg/* 2>/dev/null || true
+            '
+          ls -lh out-nvidia
+          sudo chown -R "$(id -u):$(id -g)" out-nvidia
+
+      - name: Checksums and split
+        run: |
+          set -euo pipefail
+          cd out-nvidia
+          PACK=$(ls ./*.tar.zst | head -n1)
+          sha256sum "$PACK" > SHA256SUMS
+          cat SHA256SUMS
+          rm -f "$PACK".part-*
+          split -b 1900M -d -a 2 "$PACK" "$PACK.part-" || true
+          if ls "$PACK".part-* >/dev/null 2>&1; then rm -f "$PACK"; fi
+          ls -lh
+
+      - name: Upload driver pack artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: goldengate-nvidia-580xx-1050ti
+          path: |
+            out-nvidia/*
+          retention-days: 14
+          compression-level: 0
+
+      - name: Publish GitHub Release (nvidia-latest)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd out-nvidia
+          gh release delete nvidia-latest --yes --cleanup-tag 2>/dev/null || true
+          NOTES=$(cat <<'NOTES_EOF'
+          **GoldenGate OS — NVIDIA 580xx 离线驱动包（GTX 1050 Ti / Pascal）**
+
+          包含 NVIDIA 580xx 遗留闭源驱动（nvidia-580xx-utils / nvidia-580xx-dkms / opencl-nvidia-580xx）及离线依赖闭包，适配 GTX 1050 Ti（GP107）等 Pascal 显卡。
+
+          安装方法（GoldenGate OS 已安装系统中执行，无需联网）：
+
+          ```bash
+          cat goldengate-nvidia-580xx-1050ti.tar.zst.part-* > goldengate-nvidia-580xx-1050ti.tar.zst   # 若为分卷
+          sha256sum -c SHA256SUMS
+          tar --zstd -xf goldengate-nvidia-580xx-1050ti.tar.zst
+          sudo ./install-nvidia-580xx.sh
+          sudo reboot
+          ```
+
+          重启后检查：`goldengate-nvidia status`；性能档位：`goldengate-perftier auto`。
+          NOTES_EOF
+          )
+          FILES=(SHA256SUMS)
+          for f in goldengate-nvidia-580xx-1050ti.tar.zst*; do [[ -f "$f" ]] && FILES+=("$f"); done
+          gh release create nvidia-latest "${FILES[@]}" \
+            --title "GoldenGate OS NVIDIA 580xx 离线驱动包（GTX 1050 Ti）" \
+            --notes "$NOTES" \
+            --target "$GITHUB_SHA"

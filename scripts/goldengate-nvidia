@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+# GoldenGate OS — GTX 1050 Ti / NVIDIA 580xx 遗留驱动配置助手
+# 用法: sudo goldengate-nvidia [detect|status|setup]
+set -euo pipefail
+
+MODPROBE_CONF=/etc/modprobe.d/goldengate-nvidia.conf
+BLACKLIST_CONF=/etc/modprobe.d/goldengate-nvidia-blacklist.conf
+MKINITCPIO_CONF=/etc/mkinitcpio.conf
+NV_MODULES=(nvidia nvidia_modeset nvidia_uvm nvidia_drm)
+
+gpu_pci() {
+  if command -v lspci >/dev/null 2>&1; then
+    lspci -nn 2>/dev/null | grep -Ei 'VGA compatible controller|3D controller|Display controller' | grep -Ei '10de:|NVIDIA' || true
+  fi
+}
+
+gpu_present() {
+  [[ -n "$(gpu_pci)" ]]
+}
+
+gpu_is_1050ti() {
+  local info
+  info="$(gpu_pci)"
+  grep -Eqi 'GTX[[:space:]]*1050[[:space:]]*Ti|\[10de:1c8[02]\]' <<<"$info"
+}
+
+driver_name() {
+  if [[ -r /proc/driver/nvidia/version ]]; then
+    echo nvidia
+  elif command -v lspci >/dev/null 2>&1 && lspci -k 2>/dev/null | grep -q 'Kernel driver in use: nvidia'; then
+    echo nvidia
+  elif command -v lspci >/dev/null 2>&1 && lspci -k 2>/dev/null | grep -q 'Kernel driver in use: nouveau'; then
+    echo nouveau
+  else
+    echo unknown
+  fi
+}
+
+ensure_mkinitcpio_modules() {
+  [[ -f "$MKINITCPIO_CONF" ]] || return 0
+  local line content m changed=0
+  line="$(grep -m1 -E '^MODULES=\(' "$MKINITCPIO_CONF" || true)"
+  if [[ -z "$line" ]]; then
+    printf '\nMODULES=(%s)\n' "${NV_MODULES[*]}" >>"$MKINITCPIO_CONF"
+    return 0
+  fi
+  content="${line#MODULES=\(}"
+  content="${content%\)}"
+  for m in "${NV_MODULES[@]}"; do
+    if [[ " $content " != *" $m "* ]]; then
+      content="${content:+$content }$m"
+      changed=1
+    fi
+  done
+  if [[ "$changed" -eq 1 ]]; then
+    local tmp
+    tmp="$(mktemp)"
+    awk -v repl="MODULES=($content)" '
+      BEGIN { done=0 }
+      /^MODULES=\(/ && done==0 { print repl; done=1; next }
+      { print }
+    ' "$MKINITCPIO_CONF" >"$tmp"
+    cat "$tmp" >"$MKINITCPIO_CONF"
+    rm -f "$tmp"
+  fi
+}
+
+cmd_detect() {
+  local info
+  info="$(gpu_pci)"
+  if [[ -z "$info" ]]; then
+    echo "未检测到 NVIDIA 显卡。"
+    return 1
+  fi
+  echo "检测到 NVIDIA 显卡:"
+  printf '%s\n' "$info"
+  if gpu_is_1050ti; then
+    echo "型号匹配: GeForce GTX 1050 Ti（Pascal / GP107，使用 NVIDIA 580xx 遗留闭源驱动）"
+  else
+    echo "提示: 当前离线包主要面向 GTX 1050 Ti 等 Pascal 显卡（580xx 遗留驱动）。"
+  fi
+}
+
+cmd_status() {
+  echo "===== GoldenGate NVIDIA 驱动状态 ====="
+  local info drv
+  info="$(gpu_pci || true)"
+  [[ -n "$info" ]] && printf 'GPU: %s\n' "$info" || echo "GPU: 未检测到 NVIDIA 显卡"
+  drv="$(driver_name)"
+  echo "当前驱动: $drv"
+  if command -v pacman >/dev/null 2>&1; then
+    pacman -Q nvidia-580xx-utils nvidia-580xx-dkms 2>/dev/null || true
+  fi
+  if [[ -r /proc/driver/nvidia/version ]]; then
+    echo "内核模块版本: $(head -n1 /proc/driver/nvidia/version)"
+  else
+    echo "内核模块: 当前未加载"
+  fi
+  if command -v nvidia-smi >/dev/null 2>&1; then
+    nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader 2>/dev/null || true
+  fi
+}
+
+cmd_setup() {
+  if [[ "$(id -u)" -ne 0 ]]; then
+    echo "goldengate-nvidia setup 需要 root 权限（sudo）" >&2
+    exit 1
+  fi
+  install -d /etc/modprobe.d
+  cat >"$MODPROBE_CONF" <<'EOF'
+# GoldenGate OS — NVIDIA 580xx（GTX 1050 Ti / Pascal）
+options nvidia_drm modeset=1 fbdev=1
+options nvidia NVreg_DynamicPowerManagement=0x02
+EOF
+  cat >"$BLACKLIST_CONF" <<'EOF'
+# GoldenGate OS — 防止 nouveau 抢占 NVIDIA 闭源驱动
+blacklist nouveau
+options nouveau modeset=0
+EOF
+  ensure_mkinitcpio_modules
+  if command -v depmod >/dev/null 2>&1; then
+    depmod -a >/dev/null 2>&1 || true
+  fi
+  if command -v mkinitcpio >/dev/null 2>&1; then
+    mkinitcpio -P
+  fi
+  echo "NVIDIA 580xx 配置完成；重启后生效。"
+}
+
+usage() {
+  cat <<'EOF'
+用法: sudo goldengate-nvidia [命令]
+  detect   检测是否安装 NVIDIA / GTX 1050 Ti
+  status   查看 GPU、驱动包、内核模块与 nvidia-smi 状态
+  setup    写入 nouveau 黑名单、nvidia_drm modeset 参数并重建 initramfs
+EOF
+}
+
+case "${1:-status}" in
+  detect) cmd_detect ;;
+  status) cmd_status ;;
+  setup) cmd_setup ;;
+  -h|--help) usage ;;
+  *) usage; exit 2 ;;
+esac

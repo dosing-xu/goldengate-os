@@ -38,6 +38,8 @@ file_permissions=(
   ["/opt/goldengate/src/scripts/goldengate-perftune"]="0:0:755"
   ["/opt/goldengate/src/scripts/goldengate-perftier"]="0:0:755"
   ["/opt/goldengate/src/scripts/goldengate-system-tune"]="0:0:755"
+  ["/opt/goldengate/src/scripts/goldengate-nvidia"]="0:0:755"
+  ["/opt/goldengate/src/scripts/install-nvidia-580xx.sh"]="0:0:755"
   ["/opt/goldengate/src/scripts/setup-goldengate-integration.sh"]="0:0:755"
   ["/opt/goldengate/src/scripts/fetch-aurora.sh"]="0:0:755"
 )

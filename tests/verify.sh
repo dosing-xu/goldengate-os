@@ -314,6 +314,36 @@ done
 grep -q 'apps-latest' .github/workflows/build-apps.yml && ok "应用包发布 apps-latest（不覆盖主镜像）" || fail "应用包发布标签缺失"
 if grep -q 'build-aur.sh' .github/workflows/build-iso.yml; then fail "主镜像 CI 不应调用 build-aur.sh"; else ok "主镜像 CI 与应用包构建解耦"; fi
 
+echo "== 5c. NVIDIA 580xx / GTX 1050 Ti 离线驱动"
+for f in scripts/goldengate-nvidia scripts/install-nvidia-580xx.sh scripts/build-nvidia-pkgs.sh scripts/build-nvidia-pack.sh .github/workflows/build-nvidia-driver.yml; do
+  [[ -s "$f" ]] && ok "$f 存在" || fail "缺少: $f"
+done
+for f in scripts/goldengate-nvidia scripts/install-nvidia-580xx.sh scripts/build-nvidia-pkgs.sh scripts/build-nvidia-pack.sh; do
+  [[ -x "$f" ]] && ok "$f 可执行" || fail "$f 不可执行"
+done
+for pat in 'nvidia-580xx-dkms' 'nvidia-580xx-utils' 'opencl-nvidia-580xx' 'pactree' 'linux-headers' 'dkms autoinstall'; do
+  grep -q "$pat" scripts/build-nvidia-pkgs.sh scripts/install-nvidia-580xx.sh && ok "驱动脚本含 $pat" || fail "驱动脚本缺少 $pat"
+done
+for pat in 'blacklist nouveau' 'modeset=1' 'nvidia_drm' 'mkinitcpio -P' '10de:1c8'; do
+  grep -q "$pat" scripts/goldengate-nvidia && ok "goldengate-nvidia 含 $pat" || fail "goldengate-nvidia 缺少 $pat"
+done
+grep -q 'goldengate-nvidia' scripts/setup-goldengate-integration.sh && ok "集成脚本安装 goldengate-nvidia" || fail "集成脚本未安装 goldengate-nvidia"
+grep -q 'goldengate-nvidia' iso/profile/profiledef.sh && ok "profiledef 含 goldengate-nvidia 权限" || fail "profiledef 缺少 goldengate-nvidia"
+grep -q 'nvidia-latest' .github/workflows/build-nvidia-driver.yml && ok "驱动工作流发布 nvidia-latest" || fail "驱动工作流发布标签缺失"
+TMP_NV="$(mktemp -d)"
+cat >"$TMP_NV/lspci" <<'FAKE'
+#!/bin/sh
+echo "01:00.0 VGA compatible controller [0300]: NVIDIA Corporation GP107 [GeForce GTX 1050 Ti] [10de:1c82] (rev a1)"
+FAKE
+chmod +x "$TMP_NV/lspci"
+nv_out="$(PATH="$TMP_NV:$PATH" bash scripts/goldengate-nvidia detect 2>&1 || true)"
+if grep -q 'GTX 1050 Ti' <<<"$nv_out"; then
+  ok "goldengate-nvidia detect 识别 GTX 1050 Ti（10de:1c82）"
+else
+  fail "goldengate-nvidia detect 未识别 GTX 1050 Ti"
+fi
+rm -rf "$TMP_NV"
+
 echo "== 6. 配置文件检查（XML / INI / desktop）"
 if command -v python3 >/dev/null 2>&1; then
   python3 - <<'PY' || FAIL=$((FAIL + 1))

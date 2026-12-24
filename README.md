@@ -76,7 +76,15 @@
 
 ## 性能说明（GTX 1050 Ti + 4K）
 
-- GTX 1050 Ti 属于 Pascal（GP107），Arch 官方 `nvidia-open` 不支持，需要使用 AUR 的 `nvidia-580xx-dkms` 遗留闭源驱动；Live ISO 默认使用开源 `nouveau`/Mesa 可正常点亮桌面，安装到硬盘后建议按 ArchWiki 安装 580xx 驱动。
+- GTX 1050 Ti 属于 Pascal（GP107），Arch 官方 `nvidia-open` 不支持，需要使用 NVIDIA 580xx 遗留闭源驱动（AUR `nvidia-580xx-dkms` / `nvidia-580xx-utils`）。
+- **离线驱动包（GTX 1050 Ti）**：GitHub Release `nvidia-latest` 提供 `goldengate-nvidia-580xx-1050ti.tar.zst`（含驱动与 dkms/gcc/make 等完整离线依赖闭包）：
+  ```bash
+  tar --zstd -xf goldengate-nvidia-580xx-1050ti.tar.zst
+  sudo ./install-nvidia-580xx.sh
+  sudo reboot
+  ```
+  重启后用 `goldengate-nvidia status` 检查驱动，再执行 `goldengate-perftier auto` 切换到 4K `balanced`。
+- Live ISO 默认仍使用开源 `nouveau`/Mesa 点亮桌面，不使用闭源驱动；安装到硬盘后安装上述驱动包即可。
 - **驱动自适应**：
   - Live / `nouveau` + 4K：`goldengate-perftier auto` 自动选择 `low` 档，避免开源驱动在 4K 液态玻璃下掉帧。
   - 安装 NVIDIA 580xx 驱动并重启后：再次运行 `goldengate-perftier auto`，会自动切到 4K `balanced` 档（`blur=6 / noise=1 / saturation=125`）。
