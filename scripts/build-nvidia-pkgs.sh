@@ -58,7 +58,7 @@ mapfile -t AUR_NAMES < <(for f in "$AUR_OUT"/*.pkg.tar.zst; do pkgname_of_file "
 mapfile -t CLOSURE < <(
   for p in nvidia-580xx-utils nvidia-580xx-dkms opencl-nvidia-580xx; do
     pactree -u "$p" 2>/dev/null || echo "$p"
-  done | sed '/^$/d' | sort -u
+  done | sed -E 's/[<>=].*$//' | grep -E '^[a-z0-9@._+-]+$' | sort -u
 )
 is_aur_pkg() {
   local n="$1" a
