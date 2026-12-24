@@ -64,6 +64,24 @@ jobs:
           if ls "$PACK".part-* >/dev/null 2>&1; then rm -f "$PACK"; fi
           ls -lh
 
+      - name: Smoke test offline install in clean Arch container
+        run: |
+          set -euo pipefail
+          docker run --rm --privileged             -v "$PWD/out-nvidia:/pack:ro"             archlinux:latest bash -lc '
+              set -euo pipefail
+              pacman -Syu --noconfirm --needed base linux linux-headers >/dev/null
+              mkdir -p /packx
+              tar --zstd -xf /pack/*.tar.zst -C /packx
+              unshare -n bash /packx/install-nvidia-580xx.sh --packages /packx/packages --force
+              pacman -Q nvidia-580xx-utils nvidia-580xx-dkms opencl-nvidia-580xx
+              dkms status
+              ls /usr/lib/modules/*/extramodules/nvidia.ko* /usr/lib/modules/*/updates/dkms/nvidia.ko* 2>/dev/null
+              test -f /etc/modprobe.d/goldengate-nvidia-blacklist.conf
+              test -f /etc/modprobe.d/goldengate-nvidia.conf
+              grep -q nvidia_drm /etc/mkinitcpio.conf
+              echo "OFFLINE_INSTALL_SMOKE_TEST_OK"
+            '
+
       - name: Upload driver pack artifact
         uses: actions/upload-artifact@v4
         with:
