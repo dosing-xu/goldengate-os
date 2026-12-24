@@ -71,7 +71,12 @@ jobs:
               set -euo pipefail
               pacman -Syu --noconfirm --needed base linux linux-headers >/dev/null
               mkdir -p /packx
-              tar --zstd -xf /pack/*.tar.zst -C /packx
+              if ls /pack/*.part-* >/dev/null 2>&1; then
+                cat /pack/*.part-* >/tmp/driver-pack.tar.zst
+              else
+                cp /pack/*.tar.zst /tmp/driver-pack.tar.zst
+              fi
+              tar --zstd -xf /tmp/driver-pack.tar.zst -C /packx
               unshare -n bash /packx/install-nvidia-580xx.sh --packages /packx/packages --force
               pacman -Q nvidia-580xx-utils nvidia-580xx-dkms opencl-nvidia-580xx
               dkms status
