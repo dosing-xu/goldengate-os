@@ -80,7 +80,8 @@ jobs:
               unshare -n bash /packx/install-nvidia-580xx.sh --packages /packx/packages --force
               pacman -Q nvidia-580xx-utils nvidia-580xx-dkms opencl-nvidia-580xx
               dkms status
-              ls /usr/lib/modules/*/extramodules/nvidia.ko* /usr/lib/modules/*/updates/dkms/nvidia.ko* 2>/dev/null
+              test -n "$(find /usr/lib/modules -name 'nvidia.ko*' -print -quit)"
+              find /usr/lib/modules -name 'nvidia.ko*' -print
               test -f /etc/modprobe.d/goldengate-nvidia-blacklist.conf
               test -f /etc/modprobe.d/goldengate-nvidia.conf
               grep -q nvidia_drm /etc/mkinitcpio.conf

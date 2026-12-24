@@ -72,12 +72,16 @@ elif [[ -f "$HERE/../src/scripts/goldengate-nvidia" ]]; then
 fi
 
 # 如果 pacman hook 没有为当前目标内核编译模块，主动调用 dkms 兜底
+mod_present() {
+  [[ -n "${KVER:-}" ]] || return 1
+  [[ -n "$(find "/usr/lib/modules/$KVER" -name 'nvidia.ko*' -print -quit 2>/dev/null)" ]]
+}
 if [[ -n "${KVER:-}" ]]; then
-  if ! ls "/usr/lib/modules/$KVER"/extramodules/nvidia.ko* "/usr/lib/modules/$KVER"/updates/dkms/nvidia.ko* >/dev/null 2>&1; then
+  if ! mod_present; then
     log "DKMS 模块尚未生成，手动触发 dkms autoinstall -k $KVER ..."
     dkms autoinstall -k "$KVER" || true
   fi
-  if ! ls "/usr/lib/modules/$KVER"/extramodules/nvidia.ko* "/usr/lib/modules/$KVER"/updates/dkms/nvidia.ko* >/dev/null 2>&1; then
+  if ! mod_present; then
     dkms status || true
     die "NVIDIA 内核模块未成功编译；请检查 dkms status 与 /var/lib/dkms 日志"
   fi
