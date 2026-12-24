@@ -34,7 +34,7 @@ sed 's/^OPTIONS=.*/OPTIONS=(strip docs !libtool !staticlibs emptydirs zipman pur
 echo "==> [2/5] 构建 AUR nvidia-580xx-utils（含 nvidia-580xx-dkms / opencl-nvidia-580xx）"
 SRC_DIR="$WORK/src/nvidia-580xx-utils"
 git clone --depth 1 https://aur.archlinux.org/nvidia-580xx-utils.git "$SRC_DIR"
-chown -R builder:builder "$WORK/src"
+chown -R builder:builder "$WORK/src" "$AUR_OUT"
 (
   cd "$SRC_DIR"
   runuser -u builder -- env HOME=/home/builder \
