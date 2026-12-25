@@ -163,8 +163,8 @@ install_payload_root() {
   gg_step "安装系统级资源 → $SHARE"
   mkdir -p "$SHARE/wallpapers" "$SHARE/icons" "$SHARE/scripts" "$SHARE/configs" "$SHARE/plasmoids" "$SHARE/photos"
   cp -f "$src_wp"/*.png "$SHARE/wallpapers/"
-  cp -f "$src_icons"/* "$SHARE/icons/"
-  cp -f "$src_scripts"/* "$SHARE/scripts/"
+  find "$src_icons" -maxdepth 1 -type f -exec cp -f {} "$SHARE/icons/" \;
+  find "$src_scripts" -maxdepth 1 -type f -exec cp -f {} "$SHARE/scripts/" \;
   rm -rf "$SHARE/plasmoids"/org.goldengate.*
   cp -r "$src_plasmoids"/org.goldengate.* "$SHARE/plasmoids/"
   cp -f "$src_photos"/*.png "$SHARE/photos/"

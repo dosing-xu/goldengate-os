@@ -29,7 +29,7 @@ rm -rf "$PROFILE/airootfs/opt/goldengate/src"
 mkdir -p "$PROFILE/airootfs/opt/goldengate/src"
 rsync -a \
   --exclude '.git' --exclude 'out' --exclude 'iso/profile' --exclude '*.iso' \
-  --exclude 'iso/upstream' --exclude '.github' \
+  --exclude 'iso/upstream' --exclude '.github' --exclude '__pycache__' --exclude '*.pyc' \
   "$ROOT"/ "$PROFILE/airootfs/opt/goldengate/src/"
 
 echo "==> 2/5 准备自研 Shell 所需的图标 / 窗口装饰 / 登录主题上游资源（固定版本）"
