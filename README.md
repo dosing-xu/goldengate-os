@@ -35,6 +35,7 @@
 - **状态诊断**：`goldengate-perftier status` 显示显卡、当前驱动、分辨率、推荐档位和 KWin 实际生效参数；检测到 Pascal 显卡仍走 `nouveau` 时会提示安装 NVIDIA 580xx 驱动
 - **橙子启动画面**：Plymouth `goldengate` 主题（深色背景 + 橙子呼吸闪烁 + 细进度条），隐藏 systemd 滚动日志；`systemd-time-wait-sync` 已屏蔽，不再无限等待联网对时
 - **联网后安装**：点击桌面“安装 GoldenGate OS”先弹出 `goldengate-net-setup` 网络向导（Wi-Fi / 有线 / 手机 USB 共享网络），确认可访问 Arch 安装源后才开始分区安装
+- **Live 自带安装工具**：ISO 内置 `arch-install-scripts`（pacstrap / genfstab / arch-chroot）、`gptfdisk`（sgdisk）、`parted`、`dosfstools`（mkfs.fat）、`e2fsprogs`（mkfs.ext4）、`util-linux`、`rsync`；构建期 `customize_airootfs.sh` 会逐一校验这些命令，缺失任何一项都会让 ISO 构建直接失败，避免再产出“点安装报缺少 mkfs.fat”的镜像
 - **按显卡条件安装驱动**：ISO 内置优化过的 GTX 1050 Ti NVIDIA 580xx 离线驱动；安装时仅当 `lspci` 检测到 GTX 1050 Ti 才安装并写 nouveau 黑名单，其他 NVIDIA / Intel / AMD / 虚拟机显卡均使用各自默认驱动
 - **中文环境**：`zh_CN.UTF-8`、中文字体、fcitx5 + 拼音、Firefox 中文包
 - **虚拟化兼容**：仅在虚拟机中通过 systemd 用户环境生成器注入 KWin 稳定性参数，物理机不降级、不关闭三缓冲

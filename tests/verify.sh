@@ -372,6 +372,22 @@ done
 grep -q 'NET_SETUP=/usr/local/bin/goldengate-net-setup' iso/profile/airootfs/usr/local/bin/goldengate-install-live && grep -q '"$NET_SETUP" --ensure' iso/profile/airootfs/usr/local/bin/goldengate-install-live && ok "Live 安装入口先弹出联网向导" || fail "Live 安装入口未接联网向导"
 grep -q 'Exec=/usr/local/bin/goldengate-install-live' iso/profile/airootfs/root/customize_airootfs.sh && ok "桌面安装图标改为用户态联网向导入口" || fail "桌面安装图标未更新"
 grep -q 'net_mirror_reachable' install.sh && ok "安装器内含网络预检（未联网不做磁盘改动）" || fail "安装器缺少网络预检"
+# Live 必须自带 install.sh 预检的每一个磁盘工具，否则会报“缺少安装所需工具，请确认是在 Arch Live 环境中运行”
+live_pkgs="$(source scripts/packages.sh; gg_package_list live)"
+for tool in pacstrap genfstab arch-chroot sgdisk mkfs.fat mkfs.ext4 blkid lsblk parted rsync mkswap fallocate partprobe; do
+  grep -q "for tool in [^;]*\b${tool}\b" install.sh || fail "install.sh 预检清单中找不到 $tool（与自检不同步）"
+  case "$tool" in
+    pacstrap|genfstab|arch-chroot) provider=arch-install-scripts ;;
+    sgdisk) provider=gptfdisk ;;
+    mkfs.fat) provider=dosfstools ;;
+    mkfs.ext4) provider=e2fsprogs ;;
+    blkid|lsblk|mkswap|fallocate) provider=util-linux ;;
+    parted|partprobe) provider=parted ;;
+    rsync) provider=rsync ;;
+  esac
+  grep -qx "$provider" <<<"$live_pkgs" && ok "Live 软件包含 $provider（提供 $tool）" || fail "Live 缺少 $provider（安装器预检需要 $tool）"
+done
+grep -q 'missing_tools' iso/profile/airootfs/root/customize_airootfs.sh && ok "Live 构建期校验安装器磁盘工具（缺工具即构建失败）" || fail "Live 构建期缺少安装器工具校验"
 grep -q 'nvidia-offline' iso/build.sh && grep -q 'nvidia-latest' iso/build.sh && ok "iso/build.sh 将优化版驱动包打进 ISO（必要时从 nvidia-latest 获取）" || fail "iso/build.sh 未集成驱动包"
 grep -q 'detect-1050ti' scripts/goldengate-nvidia install.sh scripts/chroot-setup.sh && ok "驱动包按 GTX 1050 Ti 条件安装" || fail "缺少 detect-1050ti 条件"
 grep -q 'install-nvidia-580xx.sh' scripts/chroot-setup.sh && ok "chroot 安装阶段调用 ISO 内置驱动安装脚本" || fail "chroot 未调用驱动安装脚本"

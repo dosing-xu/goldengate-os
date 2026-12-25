@@ -173,9 +173,20 @@ gg_boot_packages() {
 }
 
 # Live ISO 额外需要的工具（安装器、虚拟机增强）
+# 注意：install.sh 在 Live 环境会预检以下命令，提供它们的软件包必须在这里列全，
+# 否则安装会直接报“缺少安装所需工具”中止：
+#   pacstrap/genfstab/arch-chroot → arch-install-scripts
+#   sgdisk                       → gptfdisk
+#   parted/partprobe             → parted
+#   mkfs.fat                     → dosfstools
+#   mkfs.ext4                    → e2fsprogs
+#   blkid/lsblk/mkswap/fallocate → util-linux（base 依赖，显式列出防止被裁剪）
+#   rsync                        → gg_common_packages 已列出
 gg_live_packages() {
   cat <<'PKGEOF'
 arch-install-scripts
+dosfstools
+e2fsprogs
 mkinitcpio-archiso
 mkinitcpio-nfs-utils
 nbd

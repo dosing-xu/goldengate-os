@@ -105,6 +105,7 @@ jobs:
           - 视觉：原创 Monterey 风格深色壁纸、WhiteSur（macOS Monterey 风格）图标、MacTahoe 指针、WhiteSur Liquid 窗口装饰与 SDDM 登录页，苹果 Logo 全部换为金门橙子
           - 中文：fcitx5 拼音 + 中文字体，Firefox / Dolphin / Konsole / Kate 等开箱即用；不再弹 Wayland 输入法诊断提示
           - 性能：goldengate-perftier 按显卡/驱动/分辨率自适应分档（GTX 1050 Ti 4K 默认 balanced）；zram lz4 / THP defer / swappiness 10 / 关闭 Baloo
+          - 修复：Live 环境补全 dosfstools / e2fsprogs，安装器不再报“缺少命令: mkfs.fat”；构建期会校验安装器所需磁盘工具，缺工具即构建失败
           - 轻量：WPS / 微信 / QQ 不打入主镜像，另行按需安装离线应用包；完整版约 3GB
           - 许可：图标、指针与窗口/登录主题分别来自 WhiteSur-icon-theme、MacTahoe-icon-theme（指针）与 WhiteSur-kde（固定提交，GPL 许可，保留上游归属）；桌面壳层与布局为本项目自研
 

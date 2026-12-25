@@ -100,7 +100,7 @@ if [[ "$DRY_RUN" -ne 1 ]]; then
   [[ "$(id -u)" -eq 0 ]] || gg_die "安装系统需要 root 权限，请使用 sudo"
   gg_is_arch || gg_die "请在 Arch Linux Live 环境（GoldenGate OS ISO / Arch 官方安装介质）中运行"
   local_missing=0
-  for tool in pacstrap genfstab arch-chroot sgdisk mkfs.fat mkfs.ext4 blkid lsblk parted rsync; do
+  for tool in pacstrap genfstab arch-chroot sgdisk mkfs.fat mkfs.ext4 blkid lsblk parted partprobe mkswap fallocate rsync; do
     gg_have "$tool" || { gg_err "缺少命令: $tool"; local_missing=1; }
   done
   [[ "$local_missing" -eq 0 ]] || gg_die "缺少安装所需工具，请确认是在 Arch Live 环境中运行"

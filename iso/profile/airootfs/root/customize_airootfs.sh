@@ -86,6 +86,19 @@ install -m 755 -o goldengate -g goldengate /usr/share/applications/goldengate-in
 rm -f /home/goldengate/Desktop/goldengate-install.desktop
 update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
 
+# ---- 校验 Live 环境具备硬盘安装器所需的全部磁盘工具 ----
+# install.sh 在分区/格式化前会预检这些命令；这里在构建期就卡住，缺任何一个都直接让构建失败，
+# 不再产出“能进桌面但点安装就报缺工具”的 ISO。
+missing_tools=()
+for t in pacstrap genfstab arch-chroot sgdisk mkfs.fat mkfs.ext4 blkid lsblk parted rsync mkswap fallocate partprobe udevadm findmnt swapoff; do
+  command -v "$t" >/dev/null 2>&1 || missing_tools+=("$t")
+done
+if (( ${#missing_tools[@]} > 0 )); then
+  echo "[Goldengate 2.0] 错误: Live 环境缺少安装必需工具: ${missing_tools[*]}（请检查 scripts/packages.sh 的 gg_live_packages）" >&2
+  exit 1
+fi
+echo "[Goldengate 2.0] 安装器磁盘工具校验通过: pacstrap/genfstab/arch-chroot/sgdisk/mkfs.fat/mkfs.ext4/parted/rsync"
+
 # ---- 校验 Plymouth 主题、启动背景、联网向导已安装到 Live 系统 ----
 [[ -f /usr/share/plymouth/themes/goldengate/goldengate.plymouth ]] || { echo "[Goldengate 2.0] 错误: 缺少 Plymouth 主题" >&2; exit 1; }
 [[ -x /usr/local/bin/goldengate-net-setup ]] || { echo "[Goldengate 2.0] 错误: 缺少联网向导 goldengate-net-setup" >&2; exit 1; }
