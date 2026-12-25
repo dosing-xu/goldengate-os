@@ -118,6 +118,42 @@ XMODIFIERS=@im=fcitx
 EOF
 gg_ok "fcitx5 环境变量已写入 /etc/environment.d"
 
+# ---- 4.5 Plymouth 启动画面 / 屏蔽联网对时等待 / GRUB 内核参数 ----
+gg_step "[chroot 4.5/8] 配置 Plymouth 橙子启动画面并屏蔽联网对时等待"
+ln -sfn /dev/null /etc/systemd/system/systemd-time-wait-sync.service
+if [[ -d "$SRC/assets/boot/goldengate" ]]; then
+  rm -rf /usr/share/plymouth/themes/goldengate
+  install -d /usr/share/plymouth/themes/goldengate
+  install -m644 "$SRC/assets/boot/goldengate/goldengate.plymouth" /usr/share/plymouth/themes/goldengate/
+  install -m644 "$SRC/assets/boot/goldengate/orange.png" /usr/share/plymouth/themes/goldengate/
+  install -m644 "$SRC"/assets/boot/goldengate/animation-*.png /usr/share/plymouth/themes/goldengate/
+  install -d /etc/plymouth
+  cat >/etc/plymouth/plymouthd.conf <<'PLYMOUTH_EOF'
+[Daemon]
+Theme=goldengate
+ShowDelay=0
+DeviceTimeout=8
+PLYMOUTH_EOF
+fi
+# 把 plymouth 钩子加入 initramfs（Arch 默认 HOOKS 为 base udev autodetect ...）
+if [[ -f /etc/mkinitcpio.conf ]] && ! grep -q 'plymouth' /etc/mkinitcpio.conf; then
+  if grep -q '^HOOKS=(base udev ' /etc/mkinitcpio.conf; then
+    sed -i 's/^HOOKS=(base udev /HOOKS=(base udev plymouth /' /etc/mkinitcpio.conf
+  elif grep -q '^HOOKS=(base systemd ' /etc/mkinitcpio.conf; then
+    sed -i 's/^HOOKS=(base systemd /HOOKS=(base systemd plymouth /' /etc/mkinitcpio.conf
+  else
+    sed -i -E 's/^HOOKS=\(([^)]*)\)/HOOKS=(base udev plymouth \1)/' /etc/mkinitcpio.conf
+  fi
+fi
+# GRUB 回退路径的内核参数（无日志、启用 Plymouth）
+mkdir -p /etc/default
+if [[ -f /etc/default/grub ]] && grep -q '^GRUB_CMDLINE_LINUX_DEFAULT=' /etc/default/grub; then
+  sed -i 's|^GRUB_CMDLINE_LINUX_DEFAULT=.*|GRUB_CMDLINE_LINUX_DEFAULT="quiet loglevel=3 splash vt.global_cursor_default=0 systemd.show_status=auto"|' /etc/default/grub
+else
+  echo 'GRUB_CMDLINE_LINUX_DEFAULT="quiet loglevel=3 splash vt.global_cursor_default=0 systemd.show_status=auto"' >> /etc/default/grub
+fi
+gg_ok "Plymouth 橙子启动画面已配置；systemd-time-wait-sync 已屏蔽"
+
 # ---- 5. 引导程序 ----
 gg_step "[chroot 5/8] 安装引导程序（$FIRMWARE）"
 if [[ "$FIRMWARE" == "uefi" ]]; then
@@ -146,7 +182,7 @@ EOF
 title   GoldenGate OS (Arch Linux, macOS 12 Monterey 风格自研桌面)
 linux   /vmlinuz-linux
 initrd  /initramfs-linux.img
-options root=PARTUUID=${ROOT_PARTUUID} rw rootfstype=ext4 quiet loglevel=3
+options root=PARTUUID=${ROOT_PARTUUID} rw rootfstype=ext4 quiet loglevel=3 splash vt.global_cursor_default=0 systemd.show_status=auto
 EOF
     if [[ "$DUAL_BOOT" -eq 1 ]]; then
       if [[ -f /efi/EFI/Microsoft/Boot/bootmgfw.efi ]]; then
@@ -188,7 +224,11 @@ else
   gg_ok "GRUB (BIOS) 已安装到 $DISK"
 fi
 
-# 重建 initramfs（microcode 钩子会把微码打进 initrd）
+# 重建 initramfs（microcode 钩子会把微码打进 initrd；含 Plymouth 主题）
+if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+  ply_theme="$(plymouth-set-default-theme 2>/dev/null || true)"
+  [[ "$ply_theme" == "goldengate" ]] || gg_warn "Plymouth 默认主题为 '${ply_theme:-<空>}'，预期 goldengate"
+fi
 mkinitcpio -P >/dev/null 2>&1 || gg_warn "mkinitcpio -P 返回非零（内核更新时 post-install 通常已生成 initramfs）"
 [[ -f /boot/initramfs-linux.img ]] || gg_die "缺少 /boot/initramfs-linux.img"
 gg_ok "initramfs 就绪"
@@ -231,6 +271,28 @@ gg_step "[chroot 6/8] 安装自研 GoldenGate Shell 并配置首次登录初始�
 bash "$SRC/scripts/setup-goldengate-integration.sh" \
   --user "$USER_NAME" --home "/home/${USER_NAME}" --src "$SRC" --upstream "$UPSTREAM"
 gg_ok "GoldenGate Shell 已预置；首次登录自动应用菜单栏、Dock、小组件与性能档位"
+
+# ---- 6.5 按显卡条件安装 ISO 内置 NVIDIA 580xx 离线驱动（仅 GTX 1050 Ti）----
+gg_step "[chroot 6.5/8] 检测显卡并处理 NVIDIA 驱动"
+if [[ -d /opt/goldengate/nvidia-offline ]]; then
+  if [[ -x /usr/local/bin/goldengate-nvidia ]] && /usr/local/bin/goldengate-nvidia detect-1050ti >/dev/null 2>&1; then
+    gg_info "$(/usr/local/bin/goldengate-nvidia detect 2>/dev/null | tr '\n' ' ')"
+    if (cd /opt/goldengate/nvidia-offline && bash ./install-nvidia-580xx.sh); then
+      gg_ok "GTX 1050 Ti：ISO 内置 NVIDIA 580xx 离线驱动安装完成"
+    else
+      gg_warn "NVIDIA 580xx 驱动安装失败，系统保留 nouveau 开源驱动；可进入系统后手动运行 /opt/goldengate/nvidia-offline/install-nvidia-580xx.sh"
+    fi
+  else
+    gg_info "目标显卡不是 GTX 1050 Ti：跳过 NVIDIA 580xx 驱动，使用系统默认显卡驱动"
+  fi
+else
+  gg_info "ISO 未内置 NVIDIA 离线驱动目录，跳过"
+fi
+
+# 刷新 pacman 数据库，应用商店首次打开即可拿到最新索引（不升级系统包）
+if command -v pacman >/dev/null 2>&1; then
+  pacman -Sy --noconfirm >/dev/null 2>&1 && gg_ok "pacman 软件源索引已刷新" || gg_warn "pacman -Sy 未成功（不影响安装，联网后可再刷新）"
+fi
 
 # ---- 7. 常规目录 / 权限收尾 ----
 gg_step "[chroot 7/8] 目录与权限收尾"

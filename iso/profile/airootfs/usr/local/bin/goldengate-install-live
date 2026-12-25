@@ -1,3 +1,22 @@
 #!/usr/bin/env bash
 # GoldenGate OS Live 环境：安装器入口（桌面图标调用）
-exec /opt/goldengate/src/install.sh "$@"
+# 普通用户运行时先弹出网络连接向导，确认可访问安装源后再启动安装程序。
+set -euo pipefail
+
+INSTALLER=/opt/goldengate/src/install.sh
+
+if [[ "$(id -u)" -eq 0 ]]; then
+  exec "$INSTALLER" "$@"
+fi
+
+NET_SETUP=/usr/local/bin/goldengate-net-setup
+if [[ -x "$NET_SETUP" ]]; then
+  if ! "$NET_SETUP" --ensure; then
+    exit 1
+  fi
+else
+  echo "缺少网络连接向导 $NET_SETUP" >&2
+  exit 1
+fi
+
+exec konsole --hold -e sudo "$INSTALLER" "$@"

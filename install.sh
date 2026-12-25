@@ -228,6 +228,21 @@ fi
 PKGS=()
 mapfile -t PKGS < <(gg_package_list target "$FIRMWARE" "$UCODE")
 
+net_mirror_reachable() {
+  local url
+  for url in \
+    "https://mirrors.aliyun.com/archlinux/core/os/x86_64/core.db" \
+    "https://mirrors.tuna.tsinghua.edu.cn/archlinux/core/os/x86_64/core.db" \
+    "https://mirrors.ustc.edu.cn/archlinux/core/os/x86_64/core.db" \
+    "https://geo.mirror.pkgbuild.com/core/os/x86_64/core.db"; do
+    if command -v curl >/dev/null 2>&1 && \
+       curl -fsSI --connect-timeout 4 --max-time 8 -o /dev/null "$url" 2>/dev/null; then
+      return 0
+    fi
+  done
+  return 1
+}
+
 # ---- 预演模式 ----
 if [[ "$DRY_RUN" -eq 1 ]]; then
   if [[ "$DUAL_BOOT" -eq 1 ]]; then
@@ -265,6 +280,12 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
 EOF
   exit 0
 fi
+
+# ---- 网络预检：未联网时绝不做任何磁盘改动 ----
+if ! net_mirror_reachable; then
+  gg_die "未检测到可用的安装源网络。请先连接 Wi-Fi、插入网线，或使用手机 USB 共享网络后再安装（桌面图标启动会自动弹出联网向导）。"
+fi
+gg_ok "网络预检通过：可以访问 Arch 安装源"
 
 # 双系统安装前校验现有 ESP 可用空间与 Windows 引导文件（只读挂载，不修改任何内容）
 if [[ "$DUAL_BOOT" -eq 1 ]]; then
@@ -409,6 +430,19 @@ if [[ -n "$AUR_SRC" ]]; then
   gg_ok "第三方应用包已复制（WPS Office / 微信 / QQ）"
 fi
 
+# ISO 内置的 GTX 1050 Ti 580xx 离线驱动：仅当目标显卡匹配时复制到目标系统，其它显卡一律不动
+NVIDIA_PACK_SRC="/opt/goldengate/nvidia-offline"
+if [[ -d "$NVIDIA_PACK_SRC" ]]; then
+  if [[ -x "$NVIDIA_PACK_SRC/goldengate-nvidia" ]] && \
+     "$NVIDIA_PACK_SRC/goldengate-nvidia" detect-1050ti >/dev/null 2>&1; then
+    mkdir -p /mnt/opt/goldengate/nvidia-offline
+    rsync -a --delete "$NVIDIA_PACK_SRC"/ /mnt/opt/goldengate/nvidia-offline/
+    gg_ok "检测到 GTX 1050 Ti：ISO 内置的 NVIDIA 580xx 离线驱动将安装到目标系统"
+  else
+    gg_info "未检测到 GTX 1050 Ti：跳过 NVIDIA 580xx 驱动，目标机使用默认显卡驱动"
+  fi
+fi
+
 # ---- 5. chroot 内配置 ----
 gg_step "5/7 在目标系统内写入配置、用户、引导与主题（arch-chroot）"
 ROOT_SRC="$(blkid -s PARTUUID -o value "$P_ROOT" 2>/dev/null || true)"
@@ -465,6 +499,8 @@ cat <<EOF
   Spotlight : Command(Super/Windows 键) + Space 呼出 KRunner 搜索
   Mission Control : Super + W 打开概览
   性能档位  : goldengate-perftier status   （1050 Ti 4K 默认 balanced；可切换 full / low）
+  显卡驱动  : GTX 1050 Ti 自动安装 ISO 内置的 NVIDIA 580xx 离线驱动；其他显卡使用系统默认驱动
+  应用商店  : 联网后首次打开“软件商店”会自动刷新软件源
 
   现在可以拔出安装介质并重启： reboot
 EOF

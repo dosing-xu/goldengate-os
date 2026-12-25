@@ -57,7 +57,7 @@ Type=Application
 Name=安装 GoldenGate OS
 Name[en]=Install GoldenGate OS
 Comment=把 GoldenGate OS 2.0 安装到硬盘（会清空所选磁盘）
-Exec=konsole --hold -e sudo /usr/local/bin/goldengate-install-live
+Exec=/usr/local/bin/goldengate-install-live
 Icon=drive-harddisk
 Terminal=false
 Categories=System;Installer;
@@ -70,7 +70,7 @@ Type=Application
 Name=安装 GoldenGate OS（双系统，保留 Windows）
 Name[en]=Install GoldenGate OS (Dual Boot)
 Comment=在 Windows 磁盘的未分配空间安装 GoldenGate OS，保留 Windows 分区与现有 ESP
-Exec=konsole --hold -e sudo /usr/local/bin/goldengate-install-live --dual-boot
+Exec=/usr/local/bin/goldengate-install-live --dual-boot
 Icon=drive-harddisk
 Terminal=false
 Categories=System;Installer;
@@ -85,6 +85,20 @@ install -m 755 -o goldengate -g goldengate /usr/share/applications/goldengate-in
   "/home/goldengate/Desktop/安装 GoldenGate OS（双系统）.desktop"
 rm -f /home/goldengate/Desktop/goldengate-install.desktop
 update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
+
+# ---- 重建 Live initramfs（确保 Plymouth 主题和钩子打进 initramfs）----
+if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+  ply_theme="$(plymouth-set-default-theme 2>/dev/null || true)"
+  echo "[Goldengate 2.0] Plymouth 主题: ${ply_theme:-<空>}"
+  if [[ "$ply_theme" != "goldengate" ]]; then
+    echo "[Goldengate 2.0] 错误: Plymouth 默认主题不是 goldengate" >&2
+    exit 1
+  fi
+fi
+if command -v mkinitcpio >/dev/null 2>&1; then
+  echo "[Goldengate 2.0] 重建 Live initramfs（包含 Plymouth 橙子启动画面）..."
+  mkinitcpio -P || echo "[Goldengate 2.0] 警告: mkinitcpio -P 失败"
+fi
 
 # ---- 清理构建缓存，减小 ISO 体积 ----
 rm -rf /var/cache/pacman/pkg/*

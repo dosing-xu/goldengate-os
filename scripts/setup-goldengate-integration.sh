@@ -33,11 +33,28 @@ install -Dm755 "$SRC/scripts/goldengate-perftune" /usr/local/bin/goldengate-perf
 install -Dm755 "$SRC/scripts/goldengate-perftier" /usr/local/bin/goldengate-perftier
 install -Dm755 "$SRC/scripts/goldengate-system-tune" /usr/local/bin/goldengate-system-tune
 install -Dm755 "$SRC/scripts/goldengate-nvidia" /usr/local/bin/goldengate-nvidia
+install -Dm755 "$SRC/scripts/goldengate-net-setup" /usr/local/bin/goldengate-net-setup
 install -Dm755 "$SRC/scripts/goldengate-layout" /usr/local/bin/goldengate-layout
 install -Dm755 "$SRC/scripts/goldengate-appearance" /usr/local/bin/goldengate-appearance
 install -Dm755 "$SRC/scripts/goldengate-dock" /usr/local/bin/goldengate-dock
 install -Dm644 "$SRC/assets/icons/orange.svg" /usr/share/goldengate/orange.svg
 install -Dm644 "$SRC/assets/icons/orange.svg" /usr/share/icons/hicolor/scalable/apps/goldengate-apple.svg
+# ---- Plymouth 开机画面：橙子呼吸闪烁 + macOS 风格细进度条 ----
+if [[ -d "$SRC/assets/boot/goldengate" ]]; then
+  rm -rf /usr/share/plymouth/themes/goldengate
+  install -d /usr/share/plymouth/themes/goldengate
+  install -m644 "$SRC/assets/boot/goldengate/goldengate.plymouth" /usr/share/plymouth/themes/goldengate/
+  install -m644 "$SRC/assets/boot/goldengate/orange.png" /usr/share/plymouth/themes/goldengate/
+  install -m644 "$SRC"/assets/boot/goldengate/animation-*.png /usr/share/plymouth/themes/goldengate/
+  install -d /etc/plymouth
+  cat >/etc/plymouth/plymouthd.conf <<'PLYMOUTH_EOF'
+[Daemon]
+Theme=goldengate
+ShowDelay=0
+DeviceTimeout=8
+PLYMOUTH_EOF
+  rm -f /usr/share/plymouth/themes/default.plymouth
+fi
 rm -f /usr/share/goldengate/launchpad.svg /usr/share/icons/hicolor/scalable/apps/goldengate-launchpad.svg
 install -Dm644 "$SRC/assets/icons/launchpad.png" /usr/share/goldengate/launchpad.png
 for sz in 32 48 64 128 256 512; do
@@ -54,6 +71,17 @@ cat >/etc/sudoers.d/20-goldengate-store <<'STORE_SUDO'
 STORE_SUDO
 chmod 440 /etc/sudoers.d/20-goldengate-store
 if command -v visudo >/dev/null 2>&1; then visudo -cf /etc/sudoers >/dev/null; fi
+# 允许当前桌面会话用户（wheel 组）在“连接无线网”向导中免额外密码操作 NetworkManager
+install -d /etc/polkit-1/rules.d
+cat >/etc/polkit-1/rules.d/50-goldengate-network.rules <<'POLKIT_EOF'
+polkit.addRule(function(action, subject) {
+    if (action.id.indexOf("org.freedesktop.NetworkManager.") === 0 &&
+        (subject.isInGroup("wheel") || subject.user === "goldengate")) {
+        return polkit.Result.YES;
+    }
+});
+POLKIT_EOF
+chmod 644 /etc/polkit-1/rules.d/50-goldengate-network.rules
 install -d /usr/share/wallpapers/GoldenGate
 install -m644 "$SRC"/assets/wallpapers/wallpaper-0[1-7]-*.png /usr/share/wallpapers/GoldenGate/
 if [[ -f "$SRC/assets/photos/widget-flowers.png" ]]; then

@@ -58,7 +58,7 @@ jobs:
             -e GITHUB_ACTIONS=true \
             archlinux:latest bash -lc '
               set -euo pipefail
-              pacman -Syu --noconfirm --needed archiso rsync git curl github-cli squashfs-tools libarchive
+              pacman -Syu --noconfirm --needed archiso rsync git curl github-cli squashfs-tools libarchive zstd
               OUTDIR="$PWD/out" bash iso/build.sh
               rm -rf /tmp/goldengate-iso-work /var/cache/pacman/pkg/*
             '

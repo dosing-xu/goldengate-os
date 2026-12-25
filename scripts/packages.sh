@@ -131,6 +131,7 @@ dconf
 xsettingsd
 fontconfig
 systemd
+plymouth
 dbus
 python
 python-pillow

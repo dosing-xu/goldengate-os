@@ -127,17 +127,23 @@ EOF
   echo "NVIDIA 580xx 配置完成；重启后生效。"
 }
 
+cmd_is_1050ti() {
+  gpu_is_1050ti
+}
+
 usage() {
   cat <<'EOF'
 用法: sudo goldengate-nvidia [命令]
-  detect   检测是否安装 NVIDIA / GTX 1050 Ti
-  status   查看 GPU、驱动包、内核模块与 nvidia-smi 状态
-  setup    写入 nouveau 黑名单、nvidia_drm modeset 参数并重建 initramfs
+  detect         检测是否安装 NVIDIA / GTX 1050 Ti
+  detect-1050ti  仅当显卡匹配 GTX 1050 Ti 时返回 0（供安装器条件安装使用）
+  status         查看 GPU、驱动包、内核模块与 nvidia-smi 状态
+  setup          写入 nouveau 黑名单、nvidia_drm modeset 参数并重建 initramfs
 EOF
 }
 
 case "${1:-status}" in
   detect) cmd_detect ;;
+  detect-1050ti) cmd_is_1050ti ;;
   status) cmd_status ;;
   setup) cmd_setup ;;
   -h|--help) usage ;;

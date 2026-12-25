@@ -344,6 +344,63 @@ else
 fi
 rm -rf "$TMP_NV"
 
+echo "== 5d. 启动画面 / 联网向导 / 按显卡条件集成离线驱动"
+grep -qx 'plymouth' <(source scripts/packages.sh; gg_package_list live) && ok "Live 软件包包含 plymouth" || fail "Live 缺少 plymouth"
+grep -qx 'plymouth' <(source scripts/packages.sh; gg_package_list target) && ok "目标软件包包含 plymouth" || fail "目标缺少 plymouth"
+grep -q 'HOOKS=(base udev plymouth' iso/profile/airootfs/etc/mkinitcpio.conf.d/archiso.conf && ok "Live mkinitcpio 已加入 plymouth 钩子" || fail "Live mkinitcpio 缺少 plymouth 钩子"
+[[ -s assets/boot/goldengate/goldengate.plymouth ]] && ok "Plymouth 主题配置存在" || fail "缺少 goldengate.plymouth"
+grep -q 'ModuleName=two-step' assets/boot/goldengate/goldengate.plymouth && ok "Plymouth 主题使用 two-step（动画帧 + 进度条）" || fail "Plymouth 主题模块不正确"
+grep -q 'ProgressBarWidth=280' assets/boot/goldengate/goldengate.plymouth && grep -q 'ProgressBarHeight=6' assets/boot/goldengate/goldengate.plymouth && ok "Plymouth 细进度条尺寸已配置" || fail "Plymouth 进度条参数缺失"
+anim_count="$(find assets/boot/goldengate -maxdepth 1 -name 'animation-*.png' | wc -l)"
+[[ "$anim_count" -ge 48 ]] && ok "Plymouth 橙子呼吸动画帧: $anim_count 帧" || fail "Plymouth 动画帧不足: $anim_count"
+grep -q 'Theme=goldengate' scripts/setup-goldengate-integration.sh && grep -q 'Theme=goldengate' scripts/chroot-setup.sh && ok "集成脚本/目标系统均写入 Plymouth 主题" || fail "Plymouth 主题配置未接入"
+grep -q 'plymouth' scripts/chroot-setup.sh && ok "chroot-setup 配置 Plymouth 钩子" || fail "chroot-setup 未配置 Plymouth"
+[[ -L iso/profile/airootfs/etc/systemd/system/systemd-time-wait-sync.service ]] && [[ "$(readlink iso/profile/airootfs/etc/systemd/system/systemd-time-wait-sync.service)" == "/dev/null" ]] && ok "Live 已屏蔽 systemd-time-wait-sync" || fail "Live 未屏蔽 systemd-time-wait-sync"
+grep -q 'ln -sfn /dev/null /etc/systemd/system/systemd-time-wait-sync.service' scripts/chroot-setup.sh && ok "目标系统安装时屏蔽 systemd-time-wait-sync" || fail "目标系统未屏蔽 systemd-time-wait-sync"
+grep -q 'splash vt.global_cursor_default=0' iso/profile/efiboot/loader/entries/01-goldengate.conf && ok "systemd-boot Live 启动项启用 quiet+splash" || fail "systemd-boot Live 启动项缺少 splash"
+grep -q 'modprobe.blacklist=nouveau' iso/profile/efiboot/loader/entries/01-goldengate.conf && ok "Live 默认启动项禁用 nouveau（规避双显卡启动卡死）" || fail "Live 默认启动项未禁用 nouveau"
+[[ -s iso/profile/efiboot/loader/entries/02-goldengate-compat.conf ]] && ! grep -q 'modprobe.blacklist=nouveau' iso/profile/efiboot/loader/entries/02-goldengate-compat.conf && ok "保留 NVIDIA 开源驱动兼容启动项" || fail "缺少兼容启动项"
+grep -q 'splash' iso/profile/grub/grub.cfg && grep -q 'goldengate-compat' iso/profile/grub/grub.cfg && ok "GRUB Live 菜单已启用 splash 与兼容项" || fail "GRUB Live 菜单未更新"
+grep -q 'splash' iso/profile/syslinux/archiso_sys-linux.cfg && grep -q 'arch_compat' iso/profile/syslinux/archiso_sys-linux.cfg && ok "syslinux Live 菜单已启用 splash 与兼容项" || fail "syslinux Live 菜单未更新"
+grep -q 'mkinitcpio -P' iso/profile/airootfs/root/customize_airootfs.sh && ok "Live 构建期重建 initramfs 以打包 Plymouth 主题" || fail "Live 构建期未重建 initramfs"
+grep -q 'splash vt.global_cursor_default=0' scripts/chroot-setup.sh && ok "目标系统 systemd-boot/GRUB 启动参数含 splash" || fail "目标系统启动参数缺少 splash"
+[[ -x scripts/goldengate-net-setup ]] && ok "scripts/goldengate-net-setup 可执行" || fail "scripts/goldengate-net-setup 不可执行"
+python3 -m py_compile scripts/goldengate-net-setup && ok "goldengate-net-setup Python 语法通过" || fail "goldengate-net-setup Python 语法失败"
+for pat in 'nmcli' '"device", "wifi", "connect"' '"curl", "-fsSI"' '已联网，继续安装' '--ensure'; do
+  grep -q -- "$pat" scripts/goldengate-net-setup && ok "联网向导含 $pat" || fail "联网向导缺少 $pat"
+done
+grep -q 'NET_SETUP=/usr/local/bin/goldengate-net-setup' iso/profile/airootfs/usr/local/bin/goldengate-install-live && grep -q '"$NET_SETUP" --ensure' iso/profile/airootfs/usr/local/bin/goldengate-install-live && ok "Live 安装入口先弹出联网向导" || fail "Live 安装入口未接联网向导"
+grep -q 'Exec=/usr/local/bin/goldengate-install-live' iso/profile/airootfs/root/customize_airootfs.sh && ok "桌面安装图标改为用户态联网向导入口" || fail "桌面安装图标未更新"
+grep -q 'net_mirror_reachable' install.sh && ok "安装器内含网络预检（未联网不做磁盘改动）" || fail "安装器缺少网络预检"
+grep -q 'nvidia-offline' iso/build.sh && grep -q 'nvidia-latest' iso/build.sh && ok "iso/build.sh 将优化版驱动包打进 ISO（必要时从 nvidia-latest 获取）" || fail "iso/build.sh 未集成驱动包"
+grep -q 'detect-1050ti' scripts/goldengate-nvidia install.sh scripts/chroot-setup.sh && ok "驱动包按 GTX 1050 Ti 条件安装" || fail "缺少 detect-1050ti 条件"
+grep -q 'install-nvidia-580xx.sh' scripts/chroot-setup.sh && ok "chroot 安装阶段调用 ISO 内置驱动安装脚本" || fail "chroot 未调用驱动安装脚本"
+if grep -qE '^[[:space:]]*(echo|printf).*blacklist nouveau' scripts/chroot-setup.sh; then
+  fail "chroot-setup 仍无条件写 nouveau 黑名单"
+else
+  ok "非 1050 Ti 机器不会被无条件写 nouveau 黑名单"
+fi
+grep -q 'goldengate-net-setup' scripts/setup-goldengate-integration.sh && grep -q 'goldengate-net-setup' iso/profile/profiledef.sh && ok "联网向导已纳入集成脚本与 profiledef" || fail "联网向导未纳入集成/profiledef"
+grep -q 'SDDM_THEME' scripts/apply-theme.sh && grep -q '10-goldengate-live.conf' scripts/apply-theme.sh && ok "Live SDDM 使用轻量 breeze 自动登录（避免主题冲突）" || fail "Live SDDM 主题冲突保护缺失"
+TMP_GPU="$(mktemp -d)"
+cat >"$TMP_GPU/lspci" <<'FAKE'
+#!/bin/sh
+echo "01:00.0 VGA compatible controller [0300]: NVIDIA Corporation GP107 [GeForce GTX 1050 Ti] [10de:1c82] (rev a1)"
+FAKE
+chmod +x "$TMP_GPU/lspci"
+PATH="$TMP_GPU:$PATH" bash scripts/goldengate-nvidia detect-1050ti >/dev/null 2>&1 && ok "detect-1050ti 对 1050 Ti 返回 0" || fail "detect-1050ti 未匹配 1050 Ti"
+cat >"$TMP_GPU/lspci" <<'FAKE'
+#!/bin/sh
+echo "00:02.0 VGA compatible controller [0300]: Intel Corporation UHD Graphics 620 [8086:5917] (rev 07)"
+FAKE
+PATH="$TMP_GPU:$PATH" bash scripts/goldengate-nvidia detect-1050ti >/dev/null 2>&1 && fail "detect-1050ti 误把 Intel 核显当 1050 Ti" || ok "detect-1050ti 对 Intel 核显返回非 0"
+cat >"$TMP_GPU/lspci" <<'FAKE'
+#!/bin/sh
+echo "01:00.0 VGA compatible controller [0300]: NVIDIA Corporation AD102 [GeForce RTX 4090] [10de:2684] (rev a1)"
+FAKE
+PATH="$TMP_GPU:$PATH" bash scripts/goldengate-nvidia detect-1050ti >/dev/null 2>&1 && fail "detect-1050ti 误把 RTX 4090 当 1050 Ti" || ok "detect-1050ti 对其他 NVIDIA 显卡返回非 0"
+rm -rf "$TMP_GPU"
+
 echo "== 6. 配置文件检查（XML / INI / desktop）"
 if command -v python3 >/dev/null 2>&1; then
   python3 - <<'PY' || FAIL=$((FAIL + 1))

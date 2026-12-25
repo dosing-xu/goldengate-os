@@ -1,0 +1,523 @@
+#!/usr/bin/python3
+# -*- coding: utf-8 -*-
+"""GoldenGate OS — 安装前网络连接向导（GTK3 + NetworkManager/nmcli）。
+
+用法:
+  goldengate-net-setup --ensure     打开图形界面，联网并确认可访问 Arch 安装源后返回 0
+  goldengate-net-setup --check      仅检查是否可访问安装源（0=可用，1=不可用）
+  goldengate-net-setup --list       列出可用 Wi-Fi
+  goldengate-net-setup --status     打印当前网络连接
+"""
+import os
+import subprocess
+import sys
+import threading
+
+MIRROR_PROBES = (
+    "https://mirrors.aliyun.com/archlinux/core/os/x86_64/core.db",
+    "https://mirrors.tuna.tsinghua.edu.cn/archlinux/core/os/x86_64/core.db",
+    "https://mirrors.ustc.edu.cn/archlinux/core/os/x86_64/core.db",
+    "https://geo.mirror.pkgbuild.com/core/os/x86_64/core.db",
+)
+
+
+def run_cmd(cmd, timeout=45):
+    try:
+        p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                           text=True, errors="replace", timeout=timeout)
+        return p.returncode, p.stdout.strip(), p.stderr.strip()
+    except FileNotFoundError:
+        return 127, "", f"未找到命令: {cmd[0]}"
+    except subprocess.TimeoutExpired:
+        return 124, "", "命令超时"
+
+
+def split_terse(line):
+    fields, cur, esc = [], [], False
+    for ch in line:
+        if esc:
+            cur.append(ch)
+            esc = False
+        elif ch == "\\":
+            esc = True
+        elif ch == ":":
+            fields.append("".join(cur))
+            cur = []
+        else:
+            cur.append(ch)
+    fields.append("".join(cur))
+    return fields
+
+
+def nmcli_ready():
+    import time
+    for _ in range(6):
+        rc, _, _ = run_cmd(["nmcli", "-t", "-f", "RUNNING", "general"], timeout=5)
+        if rc == 0:
+            return True
+        time.sleep(1)
+    return False
+
+
+def connected_devices():
+    """返回 [(device, type, connection)]，仅包含已连接的非 loopback 设备。"""
+    rc, out, _ = run_cmd(["nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device", "status"], timeout=10)
+    if rc != 0:
+        return []
+    result = []
+    for line in out.splitlines():
+        f = split_terse(line)
+        if len(f) < 4:
+            continue
+        dev, typ, state, conn = f[0], f[1], f[2], f[3]
+        if typ in ("loopback", "tun", "dummy") or state != "connected":
+            continue
+        result.append((dev, typ, conn or dev))
+    return result
+
+
+def check_online(timeout=4):
+    """确认能访问 Arch 安装源（不只是连上了路由器）。"""
+    for url in MIRROR_PROBES:
+        rc, _, _ = run_cmd(
+            ["curl", "-fsSI", "--connect-timeout", str(timeout), "--max-time", str(timeout + 4), "-o", "/dev/null", url],
+            timeout=timeout + 8,
+        )
+        if rc == 0:
+            return True, url
+    return False, ""
+
+
+def scan_wifi():
+    rc, out, err = run_cmd(
+        ["nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY,DEVICE", "device", "wifi", "list", "--rescan", "yes"],
+        timeout=30,
+    )
+    if rc != 0:
+        return [], err or "扫描 Wi-Fi 失败"
+    best = {}
+    for line in out.splitlines():
+        f = split_terse(line)
+        if len(f) < 5:
+            continue
+        in_use, ssid, signal_s, security, dev = f[0], f[1], f[2], f[3], f[4]
+        if not ssid:
+            continue
+        try:
+            signal = int(signal_s)
+        except ValueError:
+            signal = 0
+        key = (ssid, dev)
+        item = {
+            "ssid": ssid, "signal": signal, "security": security,
+            "device": dev, "in_use": in_use.strip() == "*",
+        }
+        old = best.get(key)
+        if old is None or item["signal"] > old["signal"] or (item["in_use"] and not old["in_use"]):
+            best[key] = item
+    items = list(best.values())
+    items.sort(key=lambda x: (not x["in_use"], -x["signal"], x["ssid"]))
+    return items, ""
+
+
+def friendly_nm_error(text):
+    t = (text or "").lower()
+    if ("secrets were required" in t or "no network with ssid" in t
+            or ("password" in t and "invalid" in t)):
+        return "密码不正确，或该 Wi-Fi 需要网页认证。"
+    if "timeout" in t or "timed out" in t:
+        return "连接超时：请确认 Wi-Fi 信号正常后重试。"
+    if "not authorized" in t or "insufficient privileges" in t:
+        return "没有修改网络连接的权限。"
+    if "802-1x" in t or "eap" in t:
+        return "该 Wi-Fi 需要使用网页/账号认证，当前向导仅支持密码连接。"
+    clean = " ".join((text or "").split())
+    return clean[:220] if clean else "连接失败，请重试。"
+
+
+def connect_wifi(ssid, password, device, security):
+    cmd = ["nmcli", "--wait", "45", "device", "wifi", "connect", ssid]
+    if password:
+        cmd += ["password", password]
+    if device:
+        cmd += ["ifname", device]
+    rc, out, err = run_cmd(cmd, timeout=60)
+    return rc, (err or out)
+
+
+def _cli():
+    if "--check" in sys.argv:
+        ok, url = check_online()
+        print("online" if ok else "offline", url)
+        return 0 if ok else 1
+    if "--status" in sys.argv:
+        conns = connected_devices()
+        if not conns:
+            print("未连接网络")
+        for dev, typ, conn in conns:
+            print(f"{dev}\t{typ}\t{conn}")
+        return 0
+    if "--list" in sys.argv:
+        items, err = scan_wifi()
+        if err:
+            print(err, file=sys.stderr)
+            return 1
+        for it in items:
+            flag = "*" if it["in_use"] else " "
+            sec = it["security"] or "开放"
+            print(f"{flag} {it['ssid']}\t信号 {it['signal']}%\t{sec}\t{it['device']}")
+        return 0
+    return None
+
+
+def run_gui():
+    try:
+        import gi
+        gi.require_version("Gtk", "3.0")
+        from gi.repository import Gtk, GLib, Gdk
+    except Exception as exc:  # pragma: no cover
+        print(f"无法加载 GTK3 图形界面: {exc}", file=sys.stderr)
+        return 1
+
+    if not nmcli_ready():
+        # 没有 NetworkManager 时仅检查现有网络，避免安装流程无故卡死
+        ok, _ = check_online()
+        if ok:
+            return 0
+        print("NetworkManager 未运行，且当前无法访问安装源；请检查网络。", file=sys.stderr)
+        return 1
+
+    css = b"""
+    window { background-color: #111319; background-image: linear-gradient(160deg, #1a1d27 0%, #0d0f14 70%); }
+    .title { color: #ffffff; font-size: 22px; font-weight: 700; }
+    .subtitle { color: rgba(255,255,255,0.55); font-size: 12px; }
+    .card { background-color: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; }
+    .statusband { background-color: rgba(255,138,0,0.12); border: 1px solid rgba(255,138,0,0.36); border-radius: 12px; padding: 10px 14px; color: #ffd9ab; font-size: 13px; }
+    .okband { background-color: rgba(52,199,89,0.12); border: 1px solid rgba(52,199,89,0.35); border-radius: 12px; padding: 10px 14px; color: #c9f7d4; font-size: 13px; }
+    list { background: transparent; }
+    row { background: transparent; border-radius: 10px; padding: 9px 12px; margin: 2px 0; }
+    row:hover { background-color: rgba(255,255,255,0.07); }
+    row:selected { background-color: rgba(255,138,0,0.22); }
+    .ssid { color: #ffffff; font-size: 14px; font-weight: 600; }
+    .meta { color: rgba(255,255,255,0.48); font-size: 11px; }
+    .badge { color: #ffb25e; font-size: 11px; }
+    entry { background-color: rgba(255,255,255,0.09); color: #ffffff; border: 1px solid rgba(255,255,255,0.14);
+            border-radius: 9px; padding: 8px 10px; font-size: 14px; min-height: 24px; }
+    entry:focus { border-color: #FF8A00; }
+    button { background-image: none; background-color: rgba(255,255,255,0.10); color: #ffffff; border: none;
+             border-radius: 9px; padding: 8px 16px; font-size: 13px; box-shadow: none; }
+    button:hover { background-color: rgba(255,255,255,0.18); }
+    button.primary { background-color: #FF8A00; color: #1a1205; font-weight: 700; }
+    button.primary:hover { background-color: #ffa22e; }
+    button:disabled { opacity: 0.45; }
+    .hint { color: rgba(255,255,255,0.38); font-size: 11px; }
+    """
+
+    provider = Gtk.CssProvider()
+    provider.load_from_data(css)
+    Gtk.StyleContext.add_provider_for_screen(
+        Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+    )
+
+    class NetSetupWindow(Gtk.Window):
+        def __init__(self):
+            super().__init__(title="GoldenGate OS — 连接网络")
+            self.set_default_size(580, 620)
+            self.set_position(Gtk.WindowPosition.CENTER)
+            self.set_keep_above(True)
+            self.set_border_width(22)
+            self.busy = False
+            self.items = []
+            self.row_items = {}
+            self.selected = None
+            self.success = False
+
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+            self.add(box)
+
+            title = Gtk.Label(label="连接网络")
+            title.set_xalign(0)
+            title.get_style_context().add_class("title")
+            box.pack_start(title, False, False, 0)
+
+            sub = Gtk.Label(label="安装 GoldenGate OS 前需要先连接网络；联网成功后才会继续下一步。")
+            sub.set_xalign(0)
+            sub.set_line_wrap(True)
+            sub.get_style_context().add_class("subtitle")
+            box.pack_start(sub, False, False, 0)
+
+            self.conn_band = Gtk.Label(label="正在检查网络状态…")
+            self.conn_band.set_xalign(0)
+            self.conn_band.set_line_wrap(True)
+            self.conn_band.get_style_context().add_class("statusband")
+            box.pack_start(self.conn_band, False, False, 0)
+
+            head = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            wifi_label = Gtk.Label(label="选择无线网络")
+            wifi_label.set_xalign(0)
+            box.pack_start(wifi_label, False, False, 0)
+            self.refresh_btn = Gtk.Button(label="刷新列表")
+            self.refresh_btn.connect("clicked", self.on_refresh)
+            head.pack_end(self.refresh_btn, False, False, 0)
+            box.pack_start(head, False, False, 0)
+
+            scroll = Gtk.ScrolledWindow()
+            scroll.set_vexpand(True)
+            scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+            scroll.get_style_context().add_class("card")
+            self.listbox = Gtk.ListBox()
+            self.listbox.set_selection_mode(Gtk.SelectionMode.SINGLE)
+            self.listbox.connect("row-selected", self.on_row_selected)
+            scroll.add(self.listbox)
+            box.pack_start(scroll, True, True, 0)
+
+            self.empty_label = Gtk.Label(label="正在扫描附近的 Wi-Fi…")
+            self.empty_label.get_style_context().add_class("hint")
+            box.pack_start(self.empty_label, False, False, 0)
+
+            pwd_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            self.pwd_entry = Gtk.Entry()
+            self.pwd_entry.set_visibility(False)
+            self.pwd_entry.set_placeholder_text("选择 Wi-Fi 后输入密码（开放网络留空）")
+            self.pwd_entry.set_hexpand(True)
+            self.pwd_entry.connect("activate", lambda *_: self.on_continue(None))
+            pwd_box.pack_start(self.pwd_entry, True, True, 0)
+            self.show_pwd = Gtk.CheckButton(label="显示密码")
+            self.show_pwd.connect("toggled", lambda b: self.pwd_entry.set_visibility(b.get_active()))
+            pwd_box.pack_start(self.show_pwd, False, False, 0)
+            box.pack_start(pwd_box, False, False, 0)
+
+            self.hint = Gtk.Label(label="也可以直接插网线，或使用手机 USB 共享网络，列表会自动识别。")
+            self.hint.set_xalign(0)
+            self.hint.get_style_context().add_class("hint")
+            box.pack_start(self.hint, False, False, 0)
+
+            self.msg = Gtk.Label(label="")
+            self.msg.set_xalign(0)
+            self.msg.set_line_wrap(True)
+            self.msg.get_style_context().add_class("hint")
+            box.pack_start(self.msg, False, False, 0)
+
+            actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            self.quit_btn = Gtk.Button(label="取消安装")
+            self.quit_btn.connect("clicked", self.on_quit)
+            actions.pack_start(self.quit_btn, False, False, 0)
+            self.spinner = Gtk.Spinner()
+            actions.pack_start(self.spinner, False, False, 0)
+            self.ok_btn = Gtk.Button(label="连接并继续")
+            self.ok_btn.get_style_context().add_class("primary")
+            self.ok_btn.connect("clicked", self.on_continue)
+            actions.pack_end(self.ok_btn, False, False, 0)
+            box.pack_end(actions, False, False, 0)
+
+            self.connect("delete-event", lambda *_: self.on_quit(None) or True)
+            GLib.timeout_add(200, self.initial_refresh)
+
+        def set_busy(self, busy, text=""):
+            self.busy = busy
+            self.ok_btn.set_sensitive(not busy)
+            self.refresh_btn.set_sensitive(not busy)
+            self.listbox.set_sensitive(not busy)
+            self.pwd_entry.set_sensitive(not busy)
+            if busy:
+                self.spinner.start()
+            else:
+                self.spinner.stop()
+            if text:
+                self.msg.set_text(text)
+
+        def update_connection_band(self):
+            conns = connected_devices()
+            if conns:
+                dev, typ, conn = conns[0]
+                type_name = {"wifi": "无线网络", "ethernet": "有线网络"}.get(typ, typ)
+                self.conn_band.set_text(f"当前已连接：{conn}（{type_name}）")
+                self.conn_band.get_style_context().remove_class("statusband")
+                self.conn_band.get_style_context().add_class("okband")
+            else:
+                self.conn_band.set_text("当前未连接网络，请选择下面的 Wi-Fi，或插入网线 / 手机 USB 共享网络。")
+                self.conn_band.get_style_context().remove_class("okband")
+                self.conn_band.get_style_context().add_class("statusband")
+            return conns
+
+        def initial_refresh(self):
+            self.conns = self.update_connection_band()
+            self.ok_btn.set_label("已联网，继续安装" if self.conns else "连接并继续")
+            self.start_scan()
+            return False
+
+        def start_scan(self):
+            if self.busy:
+                return
+            self.set_busy(True, "正在扫描 Wi-Fi…")
+            threading.Thread(target=self._scan_worker, daemon=True).start()
+
+        def _scan_worker(self):
+            items, err = scan_wifi()
+            GLib.idle_add(self._scan_done, items, err)
+
+        def _scan_done(self, items, err):
+            self.set_busy(False)
+            self.items = items
+            for row in list(self.listbox.get_children()):
+                self.listbox.remove(row)
+            self.selected = None
+            self.row_items = {}
+            self.pwd_entry.set_text("")
+            if err:
+                self.empty_label.set_text(err)
+                self.empty_label.show()
+                self.msg.set_text("扫描失败，可点击“刷新列表”重试；也可以使用有线或 USB 共享网络。")
+                return False
+            if not items:
+                self.empty_label.set_text("没有扫描到 Wi-Fi；可以插网线或使用手机 USB 共享网络。")
+                self.empty_label.show()
+                self.msg.set_text("")
+                return False
+            self.empty_label.hide()
+            current = {c[0] for c in connected_devices()}
+            for it in items:
+                row = Gtk.ListBoxRow()
+                h = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+                left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+                name = Gtk.Label(label=it["ssid"])
+                name.set_xalign(0)
+                name.get_style_context().add_class("ssid")
+                sec = it["security"] or "开放网络"
+                meta = Gtk.Label(label=f"信号 {it['signal']}% · {sec}")
+                meta.set_xalign(0)
+                meta.get_style_context().add_class("meta")
+                left.pack_start(name, False, False, 0)
+                left.pack_start(meta, False, False, 0)
+                h.pack_start(left, True, True, 0)
+                if it["in_use"]:
+                    badge = Gtk.Label(label="已连接")
+                    badge.get_style_context().add_class("badge")
+                    h.pack_end(badge, False, False, 0)
+                row.add(h)
+                self.row_items[row] = it
+                self.listbox.add(row)
+            self.listbox.show_all()
+            if self.listbox.get_row_at_index(0):
+                self.listbox.select_row(self.listbox.get_row_at_index(0))
+            self.msg.set_text("")
+            self.ok_btn.set_label("已联网，继续安装" if connected_devices() else "连接并继续")
+            return False
+
+        def on_refresh(self, _btn):
+            self.conns = self.update_connection_band()
+            self.start_scan()
+
+        def on_row_selected(self, _lb, row):
+            if row is None:
+                self.selected = None
+                return
+            self.selected = self.row_items.get(row)
+            it = self.selected
+            if it is None:
+                return
+            if it["security"]:
+                self.pwd_entry.set_placeholder_text(f"输入 “{it['ssid']}” 的 Wi-Fi 密码")
+            else:
+                self.pwd_entry.set_placeholder_text("开放网络，无需密码")
+            self.pwd_entry.set_text("")
+            self.msg.set_text("")
+            self.ok_btn.set_label("连接并继续")
+
+        def on_continue(self, _btn):
+            if self.busy:
+                return
+            it = self.selected
+            conns = connected_devices()
+            if it and it["in_use"]:
+                it = None
+            if it is None:
+                if not conns:
+                    self.msg.set_text("请先在列表中选择一个 Wi-Fi。")
+                    return
+                self.set_busy(True, "正在确认网络是否可访问安装源…")
+                threading.Thread(target=self._verify_worker, args=(None,), daemon=True).start()
+                return
+            pwd = self.pwd_entry.get_text()
+            if it["security"] and not pwd:
+                self.msg.set_text("该 Wi-Fi 需要密码，请输入后再连接。")
+                self.pwd_entry.grab_focus()
+                return
+            self.set_busy(True, f"正在连接 “{it['ssid']}”…")
+            threading.Thread(target=self._connect_worker, args=(it, pwd), daemon=True).start()
+
+        def _connect_worker(self, it, pwd):
+            if it["in_use"]:
+                GLib.idle_add(self._connect_done, True, "")
+                return
+            rc, err = connect_wifi(it["ssid"], pwd, it["device"], it["security"])
+            if rc != 0:
+                GLib.idle_add(self._connect_done, False, err)
+            else:
+                GLib.idle_add(self._connect_done, True, "")
+
+        def _verify_worker(self, _unused):
+            ok = False
+            for _ in range(4):
+                ok, _ = check_online()
+                if ok:
+                    break
+                import time
+                time.sleep(2)
+            GLib.idle_add(self._verify_done, ok)
+
+        def _connect_done(self, ok, err):
+            if not ok:
+                self.set_busy(False, "连接失败：" + friendly_nm_error(err))
+                self.conns = self.update_connection_band()
+                return False
+            self.msg.set_text("已连接，正在确认能否访问安装源…")
+            threading.Thread(target=self._verify_worker, args=(None,), daemon=True).start()
+            return False
+
+        def _verify_done(self, ok):
+            if ok:
+                self.set_busy(False, "网络已连通，可以继续安装 GoldenGate OS。")
+                self.conn_band.set_text("网络已连通，可以继续安装。")
+                self.conn_band.get_style_context().remove_class("statusband")
+                self.conn_band.get_style_context().add_class("okband")
+                self.success = True
+                GLib.timeout_add(450, self.finish_success)
+            else:
+                self.set_busy(False, "已连接 Wi-Fi，但无法访问 Arch 安装源：请检查是否需要网页登录认证，或换一个网络重试。")
+                self.update_connection_band()
+            return False
+
+        def finish_success(self):
+            self.destroy()
+            Gtk.main_quit()
+            return False
+
+        def on_quit(self, _btn):
+            self.success = False
+            self.destroy()
+            Gtk.main_quit()
+            return False
+
+    win = NetSetupWindow()
+    win.show_all()
+    Gtk.main()
+    return 0 if win.success else 1
+
+
+def main():
+    cli = _cli()
+    if cli is not None:
+        return cli
+    if not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
+        ok, _ = check_online()
+        if ok:
+            print("online")
+            return 0
+        print("当前没有图形界面，且无法访问安装源；请先连接网络后再安装。", file=sys.stderr)
+        return 1
+    return run_gui()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

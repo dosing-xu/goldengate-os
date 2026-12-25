@@ -295,6 +295,10 @@ install_sddm_root() {
     fi
   done
 
+  if [[ -f /etc/sddm.conf.d/10-goldengate-live.conf ]]; then
+    gg_ok "Live 环境使用轻量 breeze SDDM 自动登录（避免双显卡机器上重型 QML 登录主题崩溃）"
+    return 0
+  fi
   mkdir -p /etc/sddm.conf.d
   cat >/etc/sddm.conf.d/10-goldengate.conf <<EOF
 [Theme]

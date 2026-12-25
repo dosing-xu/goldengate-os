@@ -9,7 +9,7 @@
 | 项目 | 旧版 1.x / 27 | 新版 2.0 |
 |---|---|---|
 | 桌面层 | WhiteSur + MacTahoe 主题拼装 | **自研 GoldenGate Shell** + 固定版本 WhiteSurLiquid / WhiteSur 图标 / MacTahoe 指针资源 |
-| 镜像体积 | 约 5.3 GiB（内置 WPS + 微信 + QQ） | 目标约 **2.5–3 GiB**，三款大应用移出主镜像 |
+| 镜像体积 | 约 5.3 GiB（内置 WPS + 微信 + QQ） | 约 **3.3–3.8 GiB**（内置 GTX 1050 Ti 580xx 离线驱动包），三款大应用移出主镜像 |
 | 构建速度 | 需在 CI 编译 AUR 大应用，耗时长 | 不再编译大应用；上游主题按固定 commit 拉取，无 AUR 编译 |
 | 性能适配 | 固定配置 | `goldengate-perftier` 按显卡、驱动、分辨率自动分档，并即时重载 KWin 特效 |
 | 品牌 | 替换部分图标 | 全局橙子 Logo + 橙子壁纸 + 保留 Aurora 归属声明 |
@@ -33,6 +33,9 @@
 - **可回滚**：首次写入调优前自动保存 `pre-optimize` 基线快照；每条修改命令都保存在 `/var/lib/goldengate/perf-backups/`，可一键回滚
 - **Docker**：保留安装与国内镜像配置，但默认不自启，首次需要时 `sudo systemctl enable --now docker.socket` 即可恢复开机自启
 - **状态诊断**：`goldengate-perftier status` 显示显卡、当前驱动、分辨率、推荐档位和 KWin 实际生效参数；检测到 Pascal 显卡仍走 `nouveau` 时会提示安装 NVIDIA 580xx 驱动
+- **橙子启动画面**：Plymouth `goldengate` 主题（深色背景 + 橙子呼吸闪烁 + 细进度条），隐藏 systemd 滚动日志；`systemd-time-wait-sync` 已屏蔽，不再无限等待联网对时
+- **联网后安装**：点击桌面“安装 GoldenGate OS”先弹出 `goldengate-net-setup` 网络向导（Wi-Fi / 有线 / 手机 USB 共享网络），确认可访问 Arch 安装源后才开始分区安装
+- **按显卡条件安装驱动**：ISO 内置优化过的 GTX 1050 Ti NVIDIA 580xx 离线驱动；安装时仅当 `lspci` 检测到 GTX 1050 Ti 才安装并写 nouveau 黑名单，其他 NVIDIA / Intel / AMD / 虚拟机显卡均使用各自默认驱动
 - **中文环境**：`zh_CN.UTF-8`、中文字体、fcitx5 + 拼音、Firefox 中文包
 - **虚拟化兼容**：仅在虚拟机中通过 systemd 用户环境生成器注入 KWin 稳定性参数，物理机不降级、不关闭三缓冲
 
@@ -52,8 +55,9 @@
    - 首次进入桌面会自动完成 GoldenGate Shell 布局初始化（约 10–30 秒，桌面会短暂刷新一次，属正常现象）
 
 3. 桌面菜单 →「安装 GoldenGate OS」：
-   - 默认自动选择唯一非移动磁盘
-   - 或多盘时按提示选择，也可命令行：`sudo goldengate-install-live --disk /dev/nvme0n1 --yes`
+   - 先弹出「连接网络」向导，扫描 Wi-Fi 并连接（也支持有线和手机 USB 共享网络）；确认能访问 Arch 安装源后才继续
+   - 内核默认启动项在 Live 阶段禁用 `nouveau`，避免 Intel 核显 + NVIDIA 独显笔记本卡在图形界面；纯 NVIDIA 机器可在开机菜单选择「兼容模式 / NVIDIA 开源驱动」
+   - 默认自动选择唯一非移动磁盘；多盘时按提示选择。命令行可执行 `sudo /opt/goldengate/src/install.sh --disk /dev/nvme0n1 --yes`（同样会先检查网络）
    - 默认用户 `goldengate` / 密码 `goldengate`，安装后请修改
 
 ### 双系统安装（保留 Windows）
@@ -77,14 +81,15 @@
 ## 性能说明（GTX 1050 Ti + 4K）
 
 - GTX 1050 Ti 属于 Pascal（GP107），Arch 官方 `nvidia-open` 不支持，需要使用 NVIDIA 580xx 遗留闭源驱动（AUR `nvidia-580xx-dkms` / `nvidia-580xx-utils`）。
-- **离线驱动包（GTX 1050 Ti）**：GitHub Release `nvidia-latest` 提供 `goldengate-nvidia-580xx-1050ti.tar.zst`（含驱动与 dkms/gcc/make 等完整离线依赖闭包）：
+- **ISO 内置离线驱动包（GTX 1050 Ti）**：构建 ISO 时自动把 GitHub Release `nvidia-latest` 的 `goldengate-nvidia-580xx-1050ti.tar.zst`（驱动 + dkms/gcc/make 等完整依赖闭包 + 安装脚本）解包进 ISO 的 `/opt/goldengate/nvidia-offline/`。安装到硬盘时若检测到 GTX 1050 Ti，会自动从 ISO 本地安装（不依赖现场下载），并配置 nouveau 黑名单、`nvidia_drm modeset=1` 与 initramfs；其他显卡不会安装这套驱动。
+- 单独离线安装仍可使用同一驱动包：
   ```bash
   tar --zstd -xf goldengate-nvidia-580xx-1050ti.tar.zst
   sudo ./install-nvidia-580xx.sh
   sudo reboot
   ```
   重启后用 `goldengate-nvidia status` 检查驱动，再执行 `goldengate-perftier auto` 切换到 4K `balanced`。
-- Live ISO 默认仍使用开源 `nouveau`/Mesa 点亮桌面，不使用闭源驱动；安装到硬盘后安装上述驱动包即可。
+- Live ISO 默认使用开源驱动点亮桌面（双显卡笔记本 Live 阶段禁用 nouveau，改由 Intel/AMD 核显显示；纯 NVIDIA 机器选兼容模式）；安装到硬盘后由上述条件安装逻辑接管。
 - **驱动自适应**：
   - Live / `nouveau` + 4K：`goldengate-perftier auto` 自动选择 `low` 档，避免开源驱动在 4K 液态玻璃下掉帧。
   - 安装 NVIDIA 580xx 驱动并重启后：再次运行 `goldengate-perftier auto`，会自动切到 4K `balanced` 档（`blur=6 / noise=1 / saturation=125`）。
