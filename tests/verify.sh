@@ -380,7 +380,7 @@ if grep -qE '^[[:space:]]*(echo|printf).*blacklist nouveau' scripts/chroot-setup
 else
   ok "非 1050 Ti 机器不会被无条件写 nouveau 黑名单"
 fi
-grep -q 'goldengate-net-setup' scripts/setup-goldengate-integration.sh && grep -q 'goldengate-net-setup' iso/profile/profiledef.sh && ok "联网向导已纳入集成脚本与 profiledef" || fail "联网向导未纳入集成/profiledef"
+grep -q 'goldengate-net-setup' scripts/setup-goldengate-integration.sh && [[ -x scripts/goldengate-net-setup ]] && ok "联网向导已纳入集成脚本且可执行" || fail "联网向导未纳入集成脚本或缺少执行权限"
 grep -q 'SDDM_THEME' scripts/apply-theme.sh && grep -q '10-goldengate-live.conf' scripts/apply-theme.sh && ok "Live SDDM 使用轻量 breeze 自动登录（避免主题冲突）" || fail "Live SDDM 主题冲突保护缺失"
 TMP_GPU="$(mktemp -d)"
 cat >"$TMP_GPU/lspci" <<'FAKE'

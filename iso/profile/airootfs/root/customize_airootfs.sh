@@ -86,6 +86,13 @@ install -m 755 -o goldengate -g goldengate /usr/share/applications/goldengate-in
 rm -f /home/goldengate/Desktop/goldengate-install.desktop
 update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
 
+# ---- 校验 Plymouth 主题、启动背景、联网向导已安装到 Live 系统 ----
+[[ -f /usr/share/plymouth/themes/goldengate/goldengate.plymouth ]] || { echo "[Goldengate 2.0] 错误: 缺少 Plymouth 主题" >&2; exit 1; }
+[[ -x /usr/local/bin/goldengate-net-setup ]] || { echo "[Goldengate 2.0] 错误: 缺少联网向导 goldengate-net-setup" >&2; exit 1; }
+ply_frames="$(find /usr/share/plymouth/themes/goldengate -maxdepth 1 -name 'animation-*.png' | wc -l)"
+[[ "$ply_frames" -ge 96 ]] || { echo "[Goldengate 2.0] 错误: Plymouth 动画帧不足 ($ply_frames)" >&2; exit 1; }
+grep -q '^Theme=goldengate$' /etc/plymouth/plymouthd.conf || { echo "[Goldengate 2.0] 错误: plymouthd.conf 未设置 goldengate" >&2; exit 1; }
+
 # ---- 重建 Live initramfs（确保 Plymouth 主题和钩子打进 initramfs）----
 if command -v plymouth-set-default-theme >/dev/null 2>&1; then
   ply_theme="$(plymouth-set-default-theme 2>/dev/null || true)"
@@ -97,7 +104,7 @@ if command -v plymouth-set-default-theme >/dev/null 2>&1; then
 fi
 if command -v mkinitcpio >/dev/null 2>&1; then
   echo "[Goldengate 2.0] 重建 Live initramfs（包含 Plymouth 橙子启动画面）..."
-  mkinitcpio -P || echo "[Goldengate 2.0] 警告: mkinitcpio -P 失败"
+  mkinitcpio -P || { echo "[Goldengate 2.0] 错误: mkinitcpio -P 失败" >&2; exit 1; }
 fi
 
 # ---- 清理构建缓存，减小 ISO 体积 ----

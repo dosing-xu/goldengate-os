@@ -73,17 +73,13 @@ rm -rf "$WORK"
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(date +%s)}"
 mkarchiso -v -w "$WORK" -o "$OUT" "$PROFILE"
 
-# 构建后自检：关键启动/安装/驱动文件必须已进入 airootfs
+# 构建后自检：仓库预置到 airootfs 的关键文件（主题/联网向导在 customize 阶段自检）
 for f in \
-  "$PROFILE/airootfs/usr/share/plymouth/themes/goldengate/goldengate.plymouth" \
-  "$PROFILE/airootfs/usr/share/plymouth/themes/goldengate/animation-0001.png" \
-  "$PROFILE/airootfs/usr/share/plymouth/themes/goldengate/animation-0096.png" \
-  "$PROFILE/airootfs/usr/local/bin/goldengate-net-setup" \
+  "$PROFILE/airootfs/usr/local/bin/goldengate-install-live" \
   "$PROFILE/airootfs/opt/goldengate/nvidia-offline/install-nvidia-580xx.sh"; do
   [[ -e "$f" ]] || { echo "构建自检失败: 缺少 $f" >&2; exit 1; }
 done
 [[ -L "$PROFILE/airootfs/etc/systemd/system/systemd-time-wait-sync.service" ]] || { echo "构建自检失败: systemd-time-wait-sync 未屏蔽" >&2; exit 1; }
-grep -q 'goldengate' "$PROFILE/airootfs/etc/plymouth/plymouthd.conf" || { echo "构建自检失败: Plymouth 默认主题未配置" >&2; exit 1; }
 
 echo
 echo "ISO 构建完成:"

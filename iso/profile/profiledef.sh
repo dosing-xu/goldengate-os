@@ -27,7 +27,6 @@ file_permissions=(
   ["/usr/local/bin/Installation_guide"]="0:0:755"
   ["/usr/local/bin/livecd-sound"]="0:0:755"
   ["/usr/local/bin/goldengate-install-live"]="0:0:755"
-  ["/usr/local/bin/goldengate-net-setup"]="0:0:755"
   ["/opt/goldengate/nvidia-offline/install-nvidia-580xx.sh"]="0:0:755"
   ["/opt/goldengate/nvidia-offline/goldengate-nvidia"]="0:0:755"
   ["/opt/goldengate/src/install.sh"]="0:0:755"

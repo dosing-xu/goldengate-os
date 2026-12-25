@@ -177,6 +177,8 @@ gg_live_packages() {
   cat <<'PKGEOF'
 arch-install-scripts
 mkinitcpio-archiso
+mkinitcpio-nfs-utils
+nbd
 syslinux
 gptfdisk
 parted
